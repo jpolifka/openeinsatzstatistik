@@ -21,6 +21,7 @@ docker run --rm openeinsatzstatistik-test python -m pytest -q tests/test_rbac.py
 docker run --rm openeinsatzstatistik-test python -m pytest -q --cov=app --cov-branch --cov-report=term-missing:skip-covered   # Abdeckung (nur Python)
 docker run --rm -v "$PWD/static:/s:ro" node:22-alpine node --check /s/app.js          # JS-Syntax
 docker run --rm -v "$PWD:/w:ro" -w /w node:22-alpine node --test tests/frontend/*.test.cjs   # Frontend-Tests (wie CI)
+docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e   # GUI-Tests (Playwright gegen die Demo, `tests/e2e/`; Screenshots in `tests/e2e/results`)
 ```
 
 `static/` ist nicht gemountet, sondern ins Image kopiert. Nach Änderungen an Python- oder Frontend-Dateien ist deshalb `--build` nötig.

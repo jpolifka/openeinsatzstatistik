@@ -34,3 +34,9 @@ jobs:
           node-version: '22'
       - run: for file in static/*.js; do node --check "$file"; done
       - run: node --test tests/frontend/*.test.cjs
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Oberflächentests (Playwright) gegen die Demo mit erfundenen Daten
+      - run: docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e

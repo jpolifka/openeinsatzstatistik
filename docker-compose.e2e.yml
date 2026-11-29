@@ -1,0 +1,41 @@
+# Oberflächentests mit Playwright gegen die Demo (erfundene Daten, ohne Anmeldung):
+#   docker compose -f docker-compose.e2e.yml up --build --abort-on-container-exit --exit-code-from e2e
+# Screenshots und Berichte landen in tests/e2e/results (nicht eingecheckt).
+name: openeinsatzstatistik-e2e
+
+services:
+  demo:
+    build:
+      context: .
+      target: app
+    image: openeinsatzstatistik-web
+    environment:
+      DATA_DIR: /daten
+      AUTH_DISABLED: "1"
+      APP_BIND: "127.0.0.1"   # nur im Compose-Netz erreichbar, nichts wird veröffentlicht
+    tmpfs:
+      - /daten:size=256m,mode=1777
+      - /tmp:size=256m,mode=1777
+    entrypoint: []
+    user: "10001:10001"
+    command: ["sh", "-c", "python -m app.demo && exec uvicorn app.main:app --host 0.0.0.0 --port 8112"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8112/api/config')"]
+      interval: 2s
+      retries: 30
+
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.49.0-noble
+    depends_on:
+      demo:
+        condition: service_healthy
+    working_dir: /tests
+    volumes:
+      - ./tests/e2e:/tests
+    environment:
+      BASE_URL: http://demo:8112
+      CI: "1"
+    command: ["sh", "-c", "npm install --no-save --no-audit --no-fund @playwright/test@1.49.0 && npx playwright test"]
