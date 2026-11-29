@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Verwaltung: Zuordnungen von Personen zu Rollen und Bereichen, Protokoll.
 """
-import re
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -103,7 +102,9 @@ class MembershipIn(BaseModel):
 def grant_membership(m: MembershipIn, a: tenancy.Access = Depends(access)):
     """Rolle zuordnen (zusätzlich zu vorhandenen Rollen im selben Bereich)."""
     email = tenancy.normalize_email(m.email)
-    if not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", email):
+    local, at, domain = email.partition("@")
+    if not (local and at and "@" not in domain and len(email) <= 254 and not any(c.isspace() for c in email)
+            and all(domain.split(".")) and "." in domain):
         _invalid("Bitte eine gültige E-Mail-Adresse angeben.")
     with tenancy.central() as con:
         scope_id, vg_id, name = _scope_row(con, m.scope, m.slug)
