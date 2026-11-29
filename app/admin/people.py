@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app import atemschutz, audit, auth, mail, names, store, tenancy
 from app.admin.common import access, log
 from app.rbac import SETTINGS
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -41,7 +42,7 @@ def _display(last, first):
     return f"{last}, {first}".strip(", ")
 
 
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+EMAIL = re.compile(r"^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$")
 ROLE = "agt_self"
 
 
@@ -199,7 +200,7 @@ def create_member(slug: str, body: PersonIn, a: tenancy.Access = Depends(access)
         if body.csa:
             audit.audit(con, a.email, "csa.set", "member", member_id)
         _sync_access(tenant, None, email if body.active else None)
-        log.info("Person %s in %s angelegt", member_id, slug)
+        log.info("Person %s in %s angelegt", clean(member_id), clean(slug))
         return _listing(con)
 
 
@@ -241,7 +242,7 @@ def merge_member(slug: str, member_id: int, body: MergeIn, a: tenancy.Access = D
             con.execute("UPDATE member SET csa = 1 WHERE id = ?", (body.into,))
             audit.audit(con, a.email, "csa.set", "member", body.into, "durch Zusammenführen")
         con.execute("DELETE FROM member WHERE id = ?", (member_id,))
-        log.info("Person %s mit %s in %s zusammengeführt", source["id"], target["id"], slug)
+        log.info("Person %s mit %s in %s zusammengeführt", clean(source["id"]), clean(target["id"]), clean(slug))
         return _listing(con)
 
 
@@ -300,5 +301,5 @@ def transfer_member(slug: str, member_id: int, body: TransferIn, a: tenancy.Acce
             atemschutz.Own(con, member_id, a.email).erase()
         con.execute("UPDATE member SET active = 0, email = NULL WHERE id = ?", (member_id,))
         _sync_access(source, person["email"] if person["active"] else None, None)
-        log.info("Person %s von %s nach %s gewechselt", member_id, source.slug, target.slug)
+        log.info("Person %s von %s nach %s gewechselt", clean(member_id), clean(source.slug), clean(target.slug))
         return _listing(con)

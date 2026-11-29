@@ -272,9 +272,10 @@ class Scope(BaseModel):
 @app.post("/api/scope")
 def api_scope(scope: Scope, response: Response, a: tenancy.Access = Depends(access)):
     """Wehr ("t:<slug>") oder Gesamtansicht einer VG ("vg:<slug>") auswählen; nur unter den eigenen."""
-    if scope.key not in {s["key"] for s in a.scopes()}:
+    key = next((s["key"] for s in a.scopes() if s["key"] == scope.key), None)     # nur der eigene, geprüfte Wert
+    if key is None:
         raise HTTPException(403, "Keine Berechtigung für diese Auswahl.")
-    response.set_cookie(auth.SCOPE_COOKIE, scope.key, max_age=auth.SESSION_TTL, httponly=True, samesite="lax",
+    response.set_cookie(auth.SCOPE_COOKIE, key, max_age=auth.SESSION_TTL, httponly=True, samesite="lax",
                         secure=auth.BASE_URL.startswith("https://"))
     return {"ok": True}
 

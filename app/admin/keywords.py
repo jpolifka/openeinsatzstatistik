@@ -13,6 +13,7 @@ from app import domain, tenancy
 from app.rbac import KEYWORDS
 
 from app.admin.common import _invalid, _managed_vg_id, access, log
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -262,7 +263,7 @@ def _import_keywords(catalog, mode, file, who):
     else:
         _invalid("mode: preview, merge oder replace.")
     log.info("Stichwortkatalog %s importiert (%s) durch %s",
-             catalog.tenant.slug if catalog.tenant else f"der VG {catalog.vg_id}", mode, who or "lokal")
+             clean(catalog.tenant.slug if catalog.tenant else f"der VG {catalog.vg_id}"), clean(mode), clean(who or "lokal"))
     return {**preview, **catalog.json()}
 
 

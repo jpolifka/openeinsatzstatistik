@@ -25,6 +25,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from app import auth, db, rbac, tenancy
+from app.logsafe import clean
 
 log = logging.getLogger("openeinsatzstatistik")
 router = APIRouter()
@@ -231,11 +232,11 @@ def upload(slug: str, file: UploadFile = File(...), a: tenancy.Access = Depends(
         os.makedirs(folder, exist_ok=True)
         name = f"{dt.datetime.now():%Y%m%d-%H%M%S}-{checksum[:12]}.pdf"
         path = os.path.join(folder, name)
-        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o640), "wb") as f:
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
             f.write(data)
         _save(con, vg["id"], document_file=os.path.join("avv", vg["slug"], name), document_hash=checksum)
         event(con, vg["id"], a.email, "Unterschriebener Vertrag hochgeladen", f"{name}, SHA-256 {checksum}")
-        log.info("AVV der VG %s hochgeladen durch %s (%s)", slug, a.email or "lokal", checksum)
+        log.info("AVV der VG %s hochgeladen durch %s (%s)", clean(slug), clean(a.email or "lokal"), clean(checksum))
         return item(con, a, vg)
 
 
@@ -295,5 +296,5 @@ def change_status(slug: str, change: StatusChange, a: tenancy.Access = Depends(a
             _save(con, vg["id"], signed_on=signed_on, confirmed_by=a.email or "lokal",
                   confirmed_at=dt.datetime.now().isoformat(timespec="seconds"))
         set_status(con, vg["id"], change.status, a.email, change.note.strip())
-        log.warning("AVV der VG %s: Status %s durch %s", slug, change.status, a.email or "lokal")
+        log.warning("AVV der VG %s: Status %s durch %s", clean(slug), clean(change.status), clean(a.email or "lokal"))
         return item(con, a, vg)

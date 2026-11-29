@@ -37,7 +37,11 @@ def central_path():
 
 
 def tenant_path(slug):
-    return os.path.join(db.DATA_DIR, "tenants", slug, "einsaetze.db")
+    base = os.path.realpath(os.path.join(db.DATA_DIR, "tenants"))
+    path = os.path.realpath(os.path.join(base, slug, "einsaetze.db"))
+    if not path.startswith(base + os.sep):
+        raise ValueError("Ungültiger Kurzname.")
+    return path
 
 
 def central():

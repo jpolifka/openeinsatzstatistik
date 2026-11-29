@@ -5,6 +5,7 @@ import uuid
 from pathlib import Path
 
 from app import db, rbac
+from app.logsafe import clean
 
 log = logging.getLogger("openeinsatzstatistik")
 CREATE_MARKER = ".creation-pending"
@@ -45,7 +46,7 @@ def finish_archive(slug):
         tenancy.forget_config(slug)
         return True
     except Exception:
-        log.exception("Archivierung von %s bleibt offen; Daten und Zuordnungen werden nicht gelöscht", slug)
+        log.exception("Archivierung von %s bleibt offen; Daten und Zuordnungen werden nicht gelöscht", clean(slug))
         return False
 
 

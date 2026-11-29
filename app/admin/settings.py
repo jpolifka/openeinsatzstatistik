@@ -16,6 +16,7 @@ from app.bks_common import PERSON_VEHICLE
 from app.tenant_config import UNIT_MARKER, TenantConfig, Vehicle, prefixes_of
 
 from app.admin.common import _invalid, _managed_vg_id, access, log
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -297,7 +298,7 @@ def put_settings(slug: str, s: SettingsIn, a: tenancy.Access = Depends(access)):
     with tenancy.central() as con:
         con.execute("UPDATE tenant SET name = ? WHERE id = ?", (cfg.name, tenant.id))
     tenancy.forget_config(slug)
-    log.info("Einstellungen von %s geändert durch %s", slug, a.email or "lokal")
+    log.info("Einstellungen von %s geändert durch %s", clean(slug), clean(a.email or "lokal"))
     tenant.name = cfg.name
     return _settings_json(tenant, tenant.config)
 
@@ -315,8 +316,8 @@ def release_response_plan(slug: str, release: PlanRelease, a: tenancy.Access = D
         con.execute("INSERT INTO setting (key, value) VALUES ('response_plan_public', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", ("true" if release.public else "false",))
     tenancy.forget_config(slug)
-    log.info("Bedarfsplan von %s %s durch %s", slug, "freigegeben" if release.public else "zurückgezogen",
-             a.email or "lokal")
+    log.info("Bedarfsplan von %s %s durch %s", clean(slug), clean("freigegeben" if release.public else "zurückgezogen"),
+             clean(a.email or "lokal"))
     return {"public": release.public}
 
 

@@ -10,6 +10,7 @@ from app import rbac, tenancy, welcome
 from app.rbac import USERS_VIEW
 
 from app.admin.common import _invalid, access, log
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -102,7 +103,7 @@ class MembershipIn(BaseModel):
 def grant_membership(m: MembershipIn, a: tenancy.Access = Depends(access)):
     """Rolle zuordnen (zusätzlich zu vorhandenen Rollen im selben Bereich)."""
     email = tenancy.normalize_email(m.email)
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if not re.fullmatch(r"[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+", email):
         _invalid("Bitte eine gültige E-Mail-Adresse angeben.")
     with tenancy.central() as con:
         scope_id, vg_id, name = _scope_row(con, m.scope, m.slug)
@@ -118,7 +119,7 @@ def grant_membership(m: MembershipIn, a: tenancy.Access = Depends(access)):
                     (email, m.scope, scope_id, role.id))
         rbac.log(con, a.email, "Rolle vergeben", f"{role.label} für {email} in {name}", vg_id,
                  scope_id if m.scope == "tenant" else None)
-    log.info("Rolle %s für %s in %s %s vergeben durch %s", role.key, email, m.scope, m.slug, a.email or "lokal")
+    log.info("Rolle %s für %s in %s %s vergeben durch %s", clean(role.key), clean(email), clean(m.scope), clean(m.slug), clean(a.email or "lokal"))
     if role.key in welcome.LEADERSHIP:      # nach dem Speichern; ein Fehler beim Versand ändert nichts an der Zuordnung
         welcome.send_welcome(email)
     return get_memberships(a)
@@ -143,7 +144,7 @@ def revoke_membership(email: str, scope: str, slug: str, role: str, a: tenancy.A
                     (email, email))
         rbac.log(con, a.email, "Rolle entzogen", f"{found.label} für {email} in {name}", vg_id,
                  scope_id if scope == "tenant" else None)
-    log.info("Rolle %s für %s in %s %s entzogen durch %s", found.key, email, scope, slug, a.email or "lokal")
+    log.info("Rolle %s für %s in %s %s entzogen durch %s", clean(found.key), clean(email), clean(scope), clean(slug), clean(a.email or "lokal"))
     return get_memberships(a)
 
 

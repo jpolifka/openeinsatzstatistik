@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app import agt_reminders, atemschutz, auth, db, mail, rbac, tenancy, welcome
 
 from app.admin.common import _invalid, access, log
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -169,7 +170,7 @@ def delete_vg(slug: str, confirm: str = "", a: tenancy.Access = Depends(access))
         rbac.log(con, a.email, "VG gelöscht", row["name"], row["id"])
         con.execute("DELETE FROM vg WHERE id = ?", (row["id"],))
     tenancy.forget_vg_config(row["id"])
-    log.warning("VG %s gelöscht durch %s", slug, a.email or "lokal")
+    log.warning("VG %s gelöscht durch %s", clean(slug), clean(a.email or "lokal"))
     return super_overview(a)
 
 
@@ -201,7 +202,7 @@ def create_tenant(t: TenantIn, a: tenancy.Access = Depends(access)):
             role = tenancy.grant(con, t.email, "lead", tenant_id)
             rbac.log(con, a.email, "Rolle vergeben", f"{role.label} für {tenancy.normalize_email(t.email)} in {t.name}",
                      row["id"], tenant_id)
-    log.info("Wehr %s angelegt durch %s", t.slug, a.email or "lokal")
+    log.info("Wehr %s angelegt durch %s", clean(t.slug), clean(a.email or "lokal"))
     if t.email:             # nach dem Speichern; ein Fehler beim Versand ändert nichts an der Wehr
         welcome.send_welcome(t.email)
     return super_overview(a)
@@ -245,7 +246,7 @@ def change_tenant(slug: str, t: TenantChange, confirm: str = "", a: tenancy.Acce
             con.execute("UPDATE tenant SET active = ? WHERE slug = ?", (int(t.active), slug))
             rbac.log(con, a.email, "Wehr aktiviert" if t.active else "Wehr deaktiviert", cur["name"], cur["vg_id"], cur["id"])
     tenancy.forget_config(slug)
-    log.info("Wehr %s geändert durch %s: %s", slug, a.email or "lokal", t.model_dump(exclude_none=True))
+    log.info("Wehr %s geändert durch %s: %s", clean(slug), clean(a.email or "lokal"), clean(t.model_dump(exclude_none=True)))
     return super_overview(a)
 
 
@@ -263,7 +264,7 @@ def delete_tenant(slug: str, confirm: str = "", a: tenancy.Access = Depends(acce
         rbac.log(con, a.email, "Wehr archiviert", row["name"], row["vg_id"], row["id"])
     tenant_lifecycle.finish_archive(slug)
     tenancy.forget_config(slug)
-    log.warning("Archivierung für Wehr %s beauftragt durch %s", slug, a.email or "lokal")
+    log.warning("Archivierung für Wehr %s beauftragt durch %s", clean(slug), clean(a.email or "lokal"))
     return super_overview(a)
 
 
@@ -296,7 +297,7 @@ def end_one_session(session_id: int, request: Request, a: tenancy.Access = Depen
     with tenancy.central() as con:
         row = con.execute("DELETE FROM session WHERE id = ? RETURNING email", (session_id,)).fetchone()
     if row:
-        log.info("Sitzung %s von %s beendet durch %s", session_id, row["email"], a.email or "lokal")
+        log.info("Sitzung %s von %s beendet durch %s", clean(session_id), clean(row["email"]), clean(a.email or "lokal"))
     return _sessions(a, request)
 
 
@@ -313,5 +314,5 @@ def end_sessions(request: Request, email: str = "", others: bool = False, a: ten
                                 (tenancy.normalize_email(email), own)).rowcount
         else:
             count = con.execute("DELETE FROM session WHERE id IS NOT ?", (own,)).rowcount
-    log.info("%s Sitzungen (%s) beendet durch %s", count, email or "alle anderen", a.email or "lokal")
+    log.info("%s Sitzungen (%s) beendet durch %s", clean(count), clean(email or "alle anderen"), clean(a.email or "lokal"))
     return _sessions(a, request)

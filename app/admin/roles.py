@@ -10,6 +10,7 @@ from app import rbac, tenancy
 from app.rbac import ROLES_MANAGE, USERS_VIEW
 
 from app.admin.common import _invalid, access, log
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -157,7 +158,7 @@ def create_role(r: RoleIn, a: tenancy.Access = Depends(access)):
         except rbac.Invalid as e:
             _invalid(str(e))
         rbac.log(con, a.email, "Rolle angelegt", _role_summary(r), vg_id)
-    log.info("Rolle %s angelegt durch %s", r.label, a.email or "lokal")
+    log.info("Rolle %s angelegt durch %s", clean(r.label), clean(a.email or "lokal"))
     return get_roles(a)
 
 

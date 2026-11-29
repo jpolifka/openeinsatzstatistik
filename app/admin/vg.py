@@ -16,6 +16,7 @@ from app.rbac import SETTINGS
 from app.admin.common import _invalid, _managed_vg_id, access, log
 from app.admin.settings import (PlaceIn, known_places, VehicleIn, _bks_parts, _check_colors, _check_fleet, _check_places,
                                 _check_plan, _check_substitutes, _types, _vehicle_json)
+from app.logsafe import clean
 
 router = APIRouter()
 
@@ -49,7 +50,7 @@ def save_fee_schedule(vg_slug: str, s: ScheduleIn, schedule_id: Optional[int] = 
             _invalid(str(e))
         except KeyError:
             raise HTTPException(404, "Fassung nicht gefunden.")
-    log.info("Gebührenordnung der VG %s geändert durch %s", vg_slug, a.email or "lokal")
+    log.info("Gebührenordnung der VG %s geändert durch %s", clean(vg_slug), clean(a.email or "lokal"))
     return _schedules_json(vg_id)
 
 
@@ -157,7 +158,7 @@ def put_vg_settings(vg_slug: str, s: VgSettingsIn, a: tenancy.Access = Depends(a
                     **({"station": change.station.strip() or None} if change.station is not None else {}),
                     **({"plan_places": list(change.plan_places)} if change.plan_places is not None else {})})
     tenancy.forget_vg_config(vg_id)
-    log.info("Vorgaben der VG %s geändert durch %s", vg_slug, a.email or "lokal")
+    log.info("Vorgaben der VG %s geändert durch %s", clean(vg_slug), clean(a.email or "lokal"))
     return _vg_settings_json(vg_id)
 
 
@@ -256,8 +257,8 @@ def put_vg_fleet(vg_slug: str, f: VgFleetIn, a: tenancy.Access = Depends(access)
         with tenant.connection() as con:
             tenancy.save_config(con, cfg, layer)
         tenancy.forget_config(tenant.slug)
-    log.info("Fahrzeuge der VG %s geändert (%s) durch %s", vg_slug, ", ".join(t.slug for t, _, _ in checked),
-             a.email or "lokal")
+    log.info("Fahrzeuge der VG %s geändert (%s) durch %s", clean(vg_slug), clean(", ".join(t.slug for t, _, _ in checked)),
+             clean(a.email or "lokal"))
     return _vg_fleet_json(vg_id)
 
 

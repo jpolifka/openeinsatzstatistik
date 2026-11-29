@@ -13,6 +13,7 @@ from app.timeutil import year_of
 
 from fastapi import APIRouter
 from app.api.common import access, incident_json, latest_year, log, parse_incident_key
+from app.logsafe import clean
 router = APIRouter()
 
 
@@ -137,7 +138,7 @@ def api_delete_incident(key: str, revision: Optional[int] = None, a: tenancy.Acc
             raise HTTPException(409, str(error))
         if tenant.config.numbering == "by_date":
             store.renumber(con, year)
-    log.info("Einsatz %s gelöscht von %s", key, a.email or "lokal")
+    log.info("Einsatz %s gelöscht von %s", clean(key), clean(a.email or "lokal"))
     return {"ok": True}
 
 

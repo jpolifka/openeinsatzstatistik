@@ -224,7 +224,7 @@ function vehicleChips(e) {
     const short = esc(v.call_sign.slice(3));
     if (isIdle(v)) return `<span role="img" aria-label="${esc(v.call_sign)}: nicht im Einsatz" data-tip="${esc(v.call_sign)}: nicht im Einsatz">${short}</span>`;
     const tip = `${esc(v.substitute || v.call_sign)} · Stärke ${orDash(v.crew)}\nEintreffen ${minutes(v.arrival_min)}`;
-    return `<span class="on" role="img" aria-label="${tip.replace("\n", ", ")}" data-tip="${tip}">${short}<b>${orDash(v.crew)}</b></span>`;
+    return `<span class="on" role="img" aria-label="${tip.replaceAll("\n", ", ")}" data-tip="${tip}">${short}<b>${orDash(v.crew)}</b></span>`;
   }).join("")}</div>`;
 }
 
