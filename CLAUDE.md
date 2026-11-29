@@ -31,7 +31,7 @@ Lokal ohne Docker: `DATA_DIR=daten uvicorn app.main:app --reload --port 8112`, T
 Erfundene Testberichte (Excel-Export, wehrübergreifend, beliebige VG):
 
 ```bash
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONUSERBASE=/tmp/pu -v "$PWD:/w" -w /w python:3.14-slim sh -c "pip install -q --user openpyxl && python tools/gen_test_reports.py <VG> <KENNUNG> [--wehren N] [--orte A,B] [--jahr J]"
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONUSERBASE=/tmp/pu -v "$PWD:/w" -w /w python:3.15-slim sh -c "pip install -q --user openpyxl && python tools/gen_test_reports.py <VG> <KENNUNG> [--wehren N] [--orte A,B] [--jahr J]"
 ```
 
 Ergebnis: `Einsatzberichte/Test-<VG>/` samt `_Einrichtung.txt` (Einheit, Präfix, Fahrzeuge je Wehr für die Einstellungen). Kreiskennung per `--kreis` (Standard `NR#`; Kfz-Zeichen, `#` nur bei gleichem Zeichen von Stadt und Landkreis, OPTA).
@@ -224,8 +224,8 @@ CSA = `member.csa` (Kennzeichnung unter Einstellungen → Personen, Recht `SETTI
 
 - Container läuft nie als root, sondern als Besitzer von `./daten` (`docker-entrypoint.sh`; `APP_UID`/`APP_GID` übersteuern). Der Port ist standardmäßig an `127.0.0.1` gebunden, anderes nur über `APP_BIND`. Eine öffentliche `BASE_URL` verlangt `ADMIN_EMAILS`.
 - Hinter einem Reverse Proxy setzt der Betreiber `FORWARDED_ALLOW_IPS` (Adresse des Proxys), damit Begrenzungen je Gerät die echte Adresse sehen.
-- **Qualität:** Ruff (`ruff.toml`, schlank: E4/E7/E9/F/B; lokal `docker run --rm -v "$PWD:/w" -w /w python:3.14-slim sh -c "pip install -q ruff==0.17.6 && ruff check app tools tests"`), Mindestabdeckung 95 % (Zeilen und Zweige, steht im `CMD` des Test-Images), CodeQL (`.github/workflows/codeql.yml`, Python und JavaScript, wöchentlich und bei Push/PR).
-- **Abhängigkeiten:** `requirements.txt` → `requirements.lock` mit SHA256-Hashes (Image installiert mit `--require-hashes`); beim Ändern das Lock neu erzeugen. CI (`.github/workflows/checks.yml`) prüft Python 3.14 (wie das Image; 3.15 scheitert noch an fehlenden Wheels für httptools und pydantic-core), Lock, Sicherheitsaudit, JS-Syntax und Frontend-Tests.
+- **Qualität:** Ruff (`ruff.toml`, schlank: E4/E7/E9/F/B; lokal `docker run --rm -v "$PWD:/w" -w /w python:3.15-slim sh -c "pip install -q ruff==0.17.6 && ruff check app tools tests"`), Mindestabdeckung 95 % (Zeilen und Zweige, steht im `CMD` des Test-Images), CodeQL (`.github/workflows/codeql.yml`, Python und JavaScript, wöchentlich und bei Push/PR).
+- **Abhängigkeiten:** `requirements.txt` → `requirements.lock` mit SHA256-Hashes (Image installiert mit `--require-hashes`); beim Ändern das Lock neu erzeugen. CI (`.github/workflows/checks.yml`) prüft Python 3.15 (wie das Image), Lock, Sicherheitsaudit, JS-Syntax und Frontend-Tests.
 - **Sicherung:** Zentral-DB, **alle** Wehr-DBs, Assets und AVV-Dateien als konsistenten Bestand sichern, nicht einzelne SQLite-Dateien bei laufenden Schreibern kopieren. Vorschauen liegen im Speicher eines Workers (keine horizontale Skalierung ohne gemeinsamen Speicher).
 
 ## Daten und Datenschutz

@@ -365,7 +365,7 @@ Was die einzelnen Felder und Kennzahlen bedeuten, erklärt die Online-Hilfe in d
   Start einer älteren Version (kein Downgrade). Vor jedem Update `daten/` sichern.
 - **Abhängigkeiten:** `requirements.txt` → `requirements.lock` mit SHA256-Prüfsummen (das Image installiert
   mit `--require-hashes`); beim Ändern das Lock neu erzeugen.
-- **CI** (GitHub Actions): `checks.yml` prüft Python 3.14 (wie das Image), Lock, Sicherheitsaudit,
+- **CI** (GitHub Actions): `checks.yml` prüft Python 3.15 (wie das Image), Lock, Sicherheitsaudit,
   JavaScript-Syntax und Frontend-Tests; `audit.yml` wiederholt das Sicherheitsaudit wöchentlich, damit neue
   Schwachstellen auch ohne Codeänderung auffallen.
 
@@ -386,7 +386,7 @@ docker run --rm -v "$PWD/static:/s:ro" node:22-alpine node --check /s/app.js
 docker run --rm -v "$PWD:/w:ro" -w /w node:22-alpine node --test tests/frontend/*.test.cjs
 ```
 
-Lokal ohne Docker (Python 3.14):
+Lokal ohne Docker (Python 3.15):
 
 ```bash
 python -m venv .venv && source .venv/bin/activate

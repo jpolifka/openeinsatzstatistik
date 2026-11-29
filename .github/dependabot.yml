@@ -11,7 +11,7 @@ updates:
     groups:
       python-packages:
         patterns: ["*"]
-  # Basis-Image des Dockerfiles (python:3.14-slim): nur Patch-Updates. Der Sprung auf die nächste Python-Version ist
+  # Basis-Image des Dockerfiles (python:3.15-slim): nur Patch-Updates. Der Sprung auf die nächste Python-Version ist
   # Absicht des Menschen (Wheels aller Pakete prüfen, Lock neu erzeugen), nicht Sache eines automatischen Pull Requests.
   - package-ecosystem: docker
     directory: /

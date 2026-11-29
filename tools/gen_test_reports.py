@@ -4,7 +4,7 @@ Erfundene Einsatzberichte (Excel-Export des BKS-Portals) für Tests der Importst
 
 Aufruf (Docker, nichts wird lokal installiert):
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONUSERBASE=/tmp/pu -v "$PWD:/w" -w /w \
-    python:3.14-slim sh -c "pip install -q --user openpyxl && python tools/gen_test_reports.py Martin MAR"
+    python:3.15-slim sh -c "pip install -q --user openpyxl && python tools/gen_test_reports.py Martin MAR"
 
 Argumente: Name der Verbandsgemeinde und Kennung (z. B. MAR, wie in „FW NR#.MAR 02“). Optional: --wehren (1–14,
 Standard 4), --orte „A,B,C“ (Namen der Wehren; Standard: erfundene Orte, die erste Wehr heißt wie die VG),
