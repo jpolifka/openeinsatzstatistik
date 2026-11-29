@@ -869,6 +869,12 @@ a { color: var(--brand-dark); }
 .toolbar-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
 .toolbar-inline input { border: 1px solid var(--field-line); border-radius: 8px; padding: 8px 10px; background: var(--white); min-width: 0; font: inherit; }
 .training-form h4 { margin-top: 18px; }
+/* Festes 4-Spalten-Raster; die Spannen gelten für Felder, Hinweise und Schalter gleichermaßen */
+.training-form .form-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.training-form .form-grid > .span-2 { grid-column: span 2; }
+.training-form .form-grid > .span-4 { grid-column: 1 / -1; }
+.training-form .field-hint { margin: 0; align-self: end; }
+@media (max-width: 760px) { .training-form .form-grid { grid-template-columns: 1fr 1fr; } }
 .training-detail { display: block; }
 .training-detail > * { margin: 0 0 8px; }
 .warn-text { color: var(--warn-text); }

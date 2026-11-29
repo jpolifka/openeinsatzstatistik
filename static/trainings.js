@@ -78,16 +78,16 @@ function trainingFormHtml() {
       ${trainingField("Thema", "topic", d.topic, { span: "span-2", attributes: 'maxlength="200" required' })}
       ${trainingField("Beginn (Datum)", "startDate", d.startDate, { type: "date" })}
       ${trainingField("Beginn (Uhrzeit)", "startTime", d.startTime, { type: "time" })}
+      ${trainingField("Kategorie (optional)", "category", d.category, { span: "span-2", attributes: 'maxlength="80"' })}
       ${trainingField("Ende (Datum)", "endDate", d.endDate, { type: "date" })}
       ${trainingField("Ende (Uhrzeit)", "endTime", d.endTime, { type: "time" })}
-      ${trainingField("Kategorie (optional)", "category", d.category, { attributes: 'maxlength="80"' })}
-      ${trainingField("Ort (optional)", "place", d.place, { attributes: 'maxlength="120"' })}
-      ${trainingField("Übungsleiter/in (optional)", "trainer", d.trainer, { attributes: 'maxlength="120" list="tr-trainer-list" autocomplete="off"' })}
+      ${trainingField("Ort (optional)", "place", d.place, { span: "span-2", attributes: 'maxlength="120"' })}
+      ${trainingField("Übungsleiter/in (optional)", "trainer", d.trainer, { span: "span-2", attributes: 'maxlength="120" list="tr-trainer-list" autocomplete="off"' })}
       <datalist id="tr-trainer-list">${trainingState.data.members.filter((m) => m.active).map((m) => `<option value="${esc(m.name)}">`).join("")}</datalist>
       ${trainingField("Anmeldewort (QR-Anmeldung)", "word", d.word, { span: "span-2", attributes: 'maxlength="30" autocomplete="off" autocapitalize="none" placeholder="leer = Vorschlag"' })}
-      <p class="small muted span-2">Dieses Wort nennst du vor Ort; wer den QR-Code scannt, braucht es zur Anmeldung. Es gilt von einem Tag vor Beginn bis einen Tag nach Ende. Gut merkbar, z. B. „Löschzug“.</p>
-      <label class="toggle span-2"><input type="checkbox" id="tr-csaLoad" data-tr-flag="csaLoad" ${d.csaLoad ? "checked" : ""}> CSA-Belastungsübung (jährlich für Träger/innen eines Chemikalienschutzanzugs)</label>
-      <div class="field span-2"><span><label for="tr-notes">Notizen (optional)</label></span>
+      <p class="small muted span-2 field-hint">Dieses Wort nennst du vor Ort; wer den QR-Code scannt, braucht es zur Anmeldung. Es gilt von einem Tag vor Beginn bis einen Tag nach Ende. Gut merkbar, z. B. „Löschzug“.</p>
+      <label class="toggle span-4"><input type="checkbox" id="tr-csaLoad" data-tr-flag="csaLoad" ${d.csaLoad ? "checked" : ""}> CSA-Belastungsübung (jährlich für Träger/innen eines Chemikalienschutzanzugs)</label>
+      <div class="field span-4"><span><label for="tr-notes">Notizen (optional)</label></span>
         <textarea id="tr-notes" data-tr="notes" rows="2" maxlength="2000">${esc(d.notes)}</textarea></div>
     </div>
     <p class="small muted" id="tr-duration">${minutes ? `Dauer ${formatDuration(minutes)}` : "Das Ende muss nach dem Beginn liegen."}</p>
