@@ -29,13 +29,14 @@ class TrainingIn(BaseModel):
     category: Optional[str] = Field(default=None, max_length=trainings.LIMITS["category"])
     notes: Optional[str] = Field(default=None, max_length=trainings.LIMITS["notes"])
     csa_load: bool = False
+    checkin_word: Optional[str] = Field(default=None, max_length=60)
     member_ids: List[int] = Field(default_factory=list, max_length=500)
     new_members: List[NewMember] = Field(default_factory=list, max_length=50)
     revision: Optional[int] = Field(default=None, ge=0, strict=True)
 
 
 def _fields(body):
-    return body.model_dump(include={"topic", "started_at", "ended_at", "csa_load", *trainings.OPTIONAL})
+    return body.model_dump(include={"topic", "started_at", "ended_at", "csa_load", "checkin_word", *trainings.OPTIONAL})
 
 
 def _errors(action):
@@ -102,10 +103,10 @@ def api_update_training(training_id: int, body: TrainingIn, a: tenancy.Access = 
 
 
 @router.post("/api/trainings/{training_id}/checkin-pin")
-def api_new_pin(training_id: int, a: tenancy.Access = Depends(access)):
-    """Neue Anmelde-PIN der Übung (die bisherige gilt nicht mehr)."""
+def api_new_word(training_id: int, a: tenancy.Access = Depends(access)):
+    """Neues Anmeldewort (Vorschlag) der Übung; die bisherige gilt nicht mehr."""
     with a.current(TRAININGS_EDIT).connection() as con:
-        _errors(lambda: trainings.new_pin(con, training_id))
+        _errors(lambda: trainings.new_word(con, training_id))
         return trainings.load(con, training_id=training_id, with_checkin=True)[0]
 
 
