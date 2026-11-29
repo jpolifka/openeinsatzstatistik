@@ -3,7 +3,7 @@
 
 Der Link `/checkin/<Wehr>.<Signatur>` steht auf einem Aushang und verfällt nie (nur „Neuen Code erzeugen“ macht ihn
 ungültig; die Signatur ist ein HMAC über Wehr und Zähler `checkin_rev`). Er allein berechtigt aber zu nichts: Die
-Seite verlangt die PIN der Übung (`training.checkin_pin`, gilt bis zum Neuerzeugen, siehe `trainings.check_in`)
+Seite verlangt das Anmeldewort der Übung (`training.checkin_pin`, gilt von einem Tag vor Beginn bis einen Tag nach Ende, siehe `trainings.check_in`)
 und legt keine Übung an. Eingaben landen in einer Warteschlange und werden erst von der Übungsleitung in Personenstamm
 und Teilnahme übernommen. Die Seite zeigt nie Namen aus dem Personenstamm und schreibt nur in Wehren, deren VG einen
 gültigen AVV hat (wie `tenancy.access_for`).
@@ -103,12 +103,12 @@ padding:.7rem 1.2rem}}</style></head><body><main class="page"><div class="card c
                         status_code=status, headers={"Cache-Control": "no-store"})
 
 
-def _form(first="", last="", error="", pin=""):
+def _form(first="", last="", error="", word=""):
     e = html.escape
     notice = f'<p role="alert"><strong>{e(error)}</strong></p>' if error else ""
-    return (f'{notice}<p>Bitte die PIN der Übung (nennt die Übungsleitung) und deinen Namen eintragen.</p>'
-            f'<form method="post"><label>PIN<input name="pin" value="{e(pin)}" maxlength="12" required '
-            f'inputmode="numeric" autocomplete="off"></label>'
+    return (f'{notice}<p>Bitte das Anmeldewort der Übung (nennt die Übungsleitung) und deinen Namen eintragen.</p>'
+            f'<form method="post"><label>Anmeldewort<input name="word" value="{e(word)}" maxlength="60" required '
+            f'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'
             f'<label>Vorname<input name="first_name" value="{e(first)}" maxlength="60" '
             f'autocomplete="given-name" autocapitalize="words"></label>'
             f'<label>Nachname<input name="last_name" value="{e(last)}" maxlength="60" required '
@@ -130,7 +130,7 @@ def show(token: str):
 
 @router.post(PATH + "{token}", include_in_schema=False)
 def register(token: str, request: Request, first_name: str = Form(""), last_name: str = Form(""),
-             pin: str = Form("")):
+             word: str = Form("")):
     host = request.client.host if request.client else "?"
     if not _allowed("client", host):
         return HTMLResponse("<!doctype html><meta charset=\"utf-8\"><p>Zu viele Anmeldungen. "
@@ -143,13 +143,13 @@ def register(token: str, request: Request, first_name: str = Form(""), last_name
     now = dt.datetime.now()
     try:
         with tenant.connection() as con:
-            found = trainings.check_in(con, pin, last_name, first_name, now)
+            found = trainings.check_in(con, word, last_name, first_name, now)
     except trainings.Locked as e:
         return _page(tenant, f'<p role="alert"><strong>{html.escape(str(e))}</strong></p>', 429)
     except ValueError as e:
-        return _page(tenant, _form(first_name, last_name, str(e), pin), 422)
-    if found is None:       # absichtlich nicht unterscheiden: falsche PIN, keine Übung heute, abgelaufene PIN
-        return _page(tenant, _form(first_name, last_name, "Die PIN ist ungültig.", ""), 403)
+        return _page(tenant, _form(first_name, last_name, str(e), word), 422)
+    if found is None:       # absichtlich nicht unterscheiden: falsches Wort, keine Übung heute, abgelaufenes Wort
+        return _page(tenant, _form(first_name, last_name, "Das Anmeldewort stimmt nicht.", ""), 403)
     name = html.escape(" ".join(f"{first_name} {last_name}".split()))
     return _page(tenant, f"<p>Danke, <strong>{name}</strong>. Deine Anmeldung ist bei der Übungsleitung eingegangen "
                          f"und wird dort bestätigt.</p>"

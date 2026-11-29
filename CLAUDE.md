@@ -136,11 +136,11 @@ Jeder Endpunkt mit Einsatzdaten holt sich per `Depends(access)` ein `tenancy.Acc
 - **Frontend:** `trainings.js` (nach `app.js`). Erfassen im Dialog `#training-dialog` über den einen Knopf `#btn-training` im Kopf (neben „Bericht einlesen“, kein Reiter bei Einsätzen). Liste der Übungen (aufklappbar, Bearbeiten im Dialog) als Ansicht `trainings` im Hauptreiter Einsätze, Teilnahmen je Person (aufklappbar, Balken) als `training_members` im Hauptreiter Personal.
 - **Personenstamm** wird nicht dort gepflegt, sondern in Einstellungen → Personen (`admin/people.py`, Recht `SETTINGS` = Wehrführung, nicht der Erfasser): Anlegen, Umbenennen, ausgeschieden, Zusammenführen `merge`, Wehrwechsel `transfer` innerhalb der VG, Hinweise auf ähnliche Einträge.
 - **QR-Anmeldung** (`checkin.py`, öffentlich ohne Benutzerkonto):
-  - Der Link ist nur ein dauerhafter Bearer ohne Wirkung allein. Nötig ist die PIN der Übung (`training.checkin_pin`, beim Anlegen erzeugt, bis zum Neuerzeugen gültig; legt nie eine Übung an).
+  - Der Link ist nur ein dauerhafter Bearer ohne Wirkung allein. Nötig ist das Anmeldewort der Übung (Spalte `training.checkin_pin`, von der Übungsleitung beim Erfassen gewählt oder vorgeschlagen, normalisiert über `trainings.normalize_word`; gilt von einem Tag vor Beginn bis einen Tag nach Ende und ist in diesem Zeitraum je Wehr eindeutig; legt nie eine Übung an).
   - Eingaben landen in der Warteschlange `training_checkin` (Quarantäne) und erreichen `member`/`training_attendance` erst über `trainings.accept_checkins` durch die Übungsleitung (`TRAININGS_EDIT`).
-  - Falsche PINs zählt `setting.checkin_fails` je Wehr und Tag dauerhaft (`MAX_PIN_FAILS`), Obergrenze `MAX_QUEUE` je Übung.
+  - Falsche Anmeldeworte zählt `setting.checkin_fails` je Wehr und Tag dauerhaft (`MAX_PIN_FAILS`), Obergrenze `MAX_QUEUE` je Übung.
   - Das Limit je Gerät nutzt `request.client.host`: hinter einem Proxy braucht es `FORWARDED_ALLOW_IPS`, sonst teilen sich alle ein Limit.
-  - PIN und Warteschlange liefert `trainings.load` nur mit `with_checkin=True` (nie an Betrachter oder in den Excel-Export).
+  - Anmeldewort und Warteschlange liefert `trainings.load` nur mit `with_checkin=True` (nie an Betrachter oder in den Excel-Export).
 
 ### CSA und Protokoll
 

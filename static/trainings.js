@@ -25,14 +25,14 @@ function emptyTrainingDraft() {
   const today = new Date(), date = `${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`;
   // Enddatum = Startdatum, solange es nicht von Hand geändert wird (endTouched)
   return { id: null, revision: null, topic: "", startDate: date, startTime: "19:00", endDate: date, endTime: "21:00",
-    endTouched: false, csaLoad: false, category: "", place: "", trainer: "", notes: "", memberIds: new Set(), newMembers: [] };
+    endTouched: false, csaLoad: false, category: "", place: "", trainer: "", notes: "", word: trainingState.data?.trainings?.find((t) => t.checkin_pin)?.checkin_pin || "", memberIds: new Set(), newMembers: [] };
 }
 
 function draftFromTraining(t) {
   const s = splitIso(t.started_at), e = splitIso(t.ended_at);
   return { id: t.id, revision: t.revision, topic: t.topic, startDate: s.date, startTime: s.time, endDate: e.date,
     endTime: e.time, endTouched: true, csaLoad: Boolean(t.csa_load), category: t.category || "", place: t.place || "", trainer: t.trainer || "",
-    notes: t.notes || "", memberIds: new Set(t.participants.map((p) => p.id)), newMembers: [] };
+    notes: t.notes || "", word: t.checkin_pin || "", memberIds: new Set(t.participants.map((p) => p.id)), newMembers: [] };
 }
 
 /** Dauer in Minuten aus dem Formular (null bei unvollständigen oder unstimmigen Angaben). */
@@ -44,7 +44,7 @@ function draftMinutes(d) {
 
 function trainingPayload(d) {
   return { topic: d.topic, started_at: `${d.startDate}T${d.startTime}`, ended_at: `${d.endDate}T${d.endTime}`,
-    category: d.category, place: d.place, trainer: d.trainer, notes: d.notes, csa_load: d.csaLoad, member_ids: [...d.memberIds],
+    category: d.category, place: d.place, trainer: d.trainer, notes: d.notes, csa_load: d.csaLoad, checkin_word: d.word, member_ids: [...d.memberIds],
     new_members: d.newMembers, revision: d.revision };
 }
 
@@ -84,6 +84,8 @@ function trainingFormHtml() {
       ${trainingField("Ort (optional)", "place", d.place, { attributes: 'maxlength="120"' })}
       ${trainingField("Übungsleiter/in (optional)", "trainer", d.trainer, { attributes: 'maxlength="120" list="tr-trainer-list" autocomplete="off"' })}
       <datalist id="tr-trainer-list">${trainingState.data.members.filter((m) => m.active).map((m) => `<option value="${esc(m.name)}">`).join("")}</datalist>
+      ${trainingField("Anmeldewort (QR-Anmeldung)", "word", d.word, { span: "span-2", attributes: 'maxlength="30" autocomplete="off" autocapitalize="none" placeholder="leer = Vorschlag"' })}
+      <p class="small muted span-2">Dieses Wort nennst du vor Ort; wer den QR-Code scannt, braucht es zur Anmeldung. Es gilt von einem Tag vor Beginn bis einen Tag nach Ende. Gut merkbar, z. B. „Löschzug“.</p>
       <label class="toggle span-2"><input type="checkbox" id="tr-csaLoad" data-tr-flag="csaLoad" ${d.csaLoad ? "checked" : ""}> CSA-Belastungsübung (jährlich für Träger/innen eines Chemikalienschutzanzugs)</label>
       <div class="field span-2"><span><label for="tr-notes">Notizen (optional)</label></span>
         <textarea id="tr-notes" data-tr="notes" rows="2" maxlength="2000">${esc(d.notes)}</textarea></div>
@@ -126,14 +128,14 @@ function personTrainingsHtml(person) {
     <tbody>${rows.map((t) => `<tr class="link-row" data-tr-open="${t.id}" tabindex="0"><td>${trainingDays(t)}</td><td>${esc(t.topic)}</td><td>${formatDuration(t.duration_min)}</td><td>${esc(t.trainer || "–")}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
-/** PIN der QR-Anmeldung und wartende Anmeldungen (Quarantäne) einer Übung; nur mit Recht zum Ändern. */
+/** Anmeldewort der QR-Anmeldung und wartende Anmeldungen (Quarantäne) einer Übung; nur mit Recht zum Ändern. */
 function checkinAdminHtml(t) {
   const waiting = t.checkins || [];
   const line = (c) => `<li>${esc(c.name)}${c.match ? ` <span class="muted">(entspricht ${esc(c.match)})</span>` : ` <span class="muted">(neue Person)</span>`}
     <button type="button" class="btn btn-light btn-small" data-tr-action="accept-checkin" data-id="${t.id}" data-checkin-id="${c.id}">Übernehmen</button>
     <button type="button" class="btn btn-outline btn-small" data-tr-action="reject-checkin" data-id="${t.id}" data-checkin-id="${c.id}">Ablehnen</button></li>`;
-  return `<div class="small"><p><b>Anmelde-PIN (QR-Code):</b> ${t.checkin_pin ? `<span class="pin">${esc(t.checkin_pin)}</span>` : "keine"}
-      <button type="button" class="btn btn-outline btn-small" data-tr-action="new-pin" data-id="${t.id}">${t.checkin_pin ? "Neu erzeugen" : "Erzeugen"}</button>
+  return `<div class="small"><p><b>Anmeldewort (QR-Code):</b> ${t.checkin_pin ? `<span class="pin">${esc(t.checkin_pin)}</span>` : "keine"}
+      <button type="button" class="btn btn-outline btn-small" data-tr-action="new-pin" data-id="${t.id}">${t.checkin_pin ? "Anderes Wort vorschlagen" : "Wort vorschlagen"}</button>
      </p>
     ${waiting.length ? `<p><b>Wartende Anmeldungen (${waiting.length}):</b>
       <button type="button" class="btn btn-light btn-small" data-tr-action="accept-checkin" data-id="${t.id}">Alle übernehmen</button></p>
@@ -175,7 +177,7 @@ function renderTrainings() {
       <p class="muted small">${plural(s.count, "Übung", "Übungen")} · ${formatHours(s.minutes)} Übungszeit · Zeile aufklappen zeigt Teilnehmer und Notizen · Nicht Teil der Einsatzstatistik${can("trainings.edit") ? " · Neue Übung: „Übung erfassen“ oben" : ""}</p></div>
       ${can("trainings.edit") ? `<button type="button" class="btn btn-light btn-small" data-tr-action="qr">QR-Code zur Anmeldung</button>` : ""}</div>
     <div class="table-wrap"><table class="table"><thead><tr><th>Datum</th><th class="hide-mobile">Zeit</th><th>Thema</th>
-      <th class="hide-mobile">Kategorie</th><th class="hide-mobile">Ort</th><th class="right hide-mobile">Dauer</th>${canEdit ? `<th class="right">Anmelde-PIN</th>` : ""}<th>Teilnehmer</th><th class="col-toggle"><span class="visually-hidden">Details anzeigen</span></th></tr></thead>
+      <th class="hide-mobile">Kategorie</th><th class="hide-mobile">Ort</th><th class="right hide-mobile">Dauer</th>${canEdit ? `<th class="right">Anmeldewort</th>` : ""}<th>Teilnehmer</th><th class="col-toggle"><span class="visually-hidden">Details anzeigen</span></th></tr></thead>
       <tbody>${trainings.map(row).join("")}</tbody></table></div>
     ${trainings.length ? "" : `<p class="empty-note">Für ${state.year} ist keine Übung erfasst.</p>`}</div>`;
 }
@@ -247,7 +249,7 @@ async function renderCheckin() {
     <div class="form-actions">
       <button type="button" class="btn btn-outline" data-checkin="rotate">Neuen Code erzeugen</button>
       <button type="button" class="btn btn-primary" data-checkin="print">Drucken</button></div>
-    <p class="muted small">Anmelden kann sich nur, wer die PIN einer Übung kennt (Einsätze → Übungen, Übung aufklappen; wird beim Anlegen erzeugt). Anmeldungen warten dort auf deine Bestätigung. „Neuen Code erzeugen“ macht ausgehängte Codes ungültig.</p>`;
+    <p class="muted small">Anmelden kann sich nur, wer das Anmeldewort einer Übung kennt (beim Erfassen der Übung festgelegt, danach in der aufgeklappten Übung zu sehen). Anmeldungen warten dort auf deine Bestätigung. „Neuen Code erzeugen“ macht ausgehängte Codes ungültig.</p>`;
 }
 
 async function openCheckin() {
@@ -311,8 +313,8 @@ async function saveTraining() {
   closeTrainingForm();
   await reloadTrainings();
   showTrainings();
-  const pin = !d.id && saved?.checkin_pin ? ` Anmelde-PIN für den QR-Code: ${saved.checkin_pin}` : "";
-  toast((year === state.year ? "Übung gespeichert." : `Übung gespeichert (Jahr ${year}).`) + pin, pin ? { duration: 15000 } : undefined);
+  const word = !d.id && saved?.checkin_pin ? ` Anmeldewort für den QR-Code: ${saved.checkin_pin}` : "";
+  toast((year === state.year ? "Übung gespeichert." : `Übung gespeichert (Jahr ${year}).`) + word, word ? { duration: 15000 } : undefined);
 }
 
 function deleteTraining(id) {
@@ -335,7 +337,7 @@ function deleteTraining(id) {
   }, 6200);
 }
 
-/** PIN erzeugen bzw. wartende Anmeldungen übernehmen/ablehnen; danach neu laden (Revision und Teilnehmer ändern sich). */
+/** Wort vorschlagen bzw. wartende Anmeldungen übernehmen/ablehnen; danach neu laden (Revision und Teilnehmer ändern sich). */
 async function checkinAction(url, method, message) {
   try { await api(url, { method }); } catch (err) { toast(err.message); return; }
   await reloadTrainings();
@@ -383,7 +385,7 @@ async function trainingClick(e) {
     case "edit": openTrainingForm(() => draftFromTraining(trainingState.data.trainings.find((t) => t.id === Number(button.dataset.id))), Number(button.dataset.id)); break;
     case "delete": deleteTraining(Number(button.dataset.id)); break;
     case "qr": await openCheckin(); break;
-    case "new-pin": if (confirm("Neue PIN erzeugen? Die bisherige PIN gilt danach nicht mehr.")) await checkinAction(`/api/trainings/${button.dataset.id}/checkin-pin`, "POST", "Neue PIN erzeugt."); break;
+    case "new-pin": if (confirm("Anderes Anmeldewort vorschlagen? Das bisherige gilt danach nicht mehr.")) await checkinAction(`/api/trainings/${button.dataset.id}/checkin-pin`, "POST", "Neues Anmeldewort gesetzt."); break;
     case "accept-checkin": await checkinAction(`/api/trainings/${button.dataset.id}/checkins/${button.dataset.checkinId ? `${button.dataset.checkinId}/` : ""}accept`, "POST", "Anmeldung übernommen."); break;
     case "reject-checkin": await checkinAction(`/api/trainings/${button.dataset.id}/checkins/${button.dataset.checkinId}`, "DELETE", "Anmeldung abgelehnt."); break;
     case "cancel": closeTrainingForm(); break;

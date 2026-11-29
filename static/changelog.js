@@ -6,6 +6,12 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-11-29",
+    items: [
+      "<b>Anmeldewort statt PIN:</b> Bei der Anmeldung zum Übungsdienst per QR-Code gibt es keine Zahlen-PIN mehr. Beim Erfassen einer Übung legst du selbst ein Wort fest (z. B. „Löschzug“), das du vor Ort ansagst. Es ist schon mit dem Wort der letzten Übung vorbelegt.",
+    ],
+  },
+  {
     date: "2026-11-27",
     version: "2026-11-27.10",
     items: [

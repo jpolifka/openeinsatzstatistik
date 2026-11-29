@@ -8,15 +8,20 @@ import datetime as dt
 import json
 import secrets
 import threading
+import unicodedata
 
 from app import names, store
 from app.timeutil import normalize_iso, parse_iso
 
 MAX_DAYS = 14                       # längste Übung (z. B. Lehrgang); darüber ist es vermutlich ein Tippfehler
 OPTIONAL = ("trainer", "place", "category", "notes")
-PIN_LENGTH = 6
+WORD_MIN, WORD_MAX = 4, 30          # Länge des Anmeldeworts (nach dem Normalisieren)
+WORDS = ("Löschzug", "Schlauch", "Hydrant", "Leiter", "Sirene", "Blaulicht", "Wassertank", "Strahlrohr", "Atemluft",
+         "Rettung", "Tragkraft", "Pumpe", "Helm", "Kübel", "Standrohr", "Drehleiter", "Wärmebild", "Kuppeln",
+         "Saugkorb", "Rauchmelder", "Feuerwache", "Gerätehaus", "Alarm", "Funkspruch", "Tanklöscher", "Schere",
+         "Spreizer", "Einsatzleiter", "Trupp", "Zugführer")
 MAX_QUEUE = 200                     # offene Anmeldungen je Übung (Schutz vor Fluten über den öffentlichen Link)
-MAX_PIN_FAILS = 30                  # falsche PINs je Wehr und Tag, danach ist die Anmeldung für den Tag gesperrt
+MAX_PIN_FAILS = 30                  # falsche Anmeldeworte je Wehr und Tag, danach ist die Anmeldung für den Tag gesperrt
 LIMITS = {"topic": 200, "trainer": 120, "place": 120, "category": 80, "notes": 2000}
 
 
@@ -25,7 +30,7 @@ class Stale(ValueError):
 
 
 class Locked(ValueError):
-    """Zu viele falsche PINs: Die Anmeldung per QR-Code ist für heute gesperrt."""
+    """Zu viele falsche Anmeldeworte: Die Anmeldung per QR-Code ist für heute gesperrt."""
 
 
 def _clean(fields):
@@ -78,19 +83,52 @@ def _set_participants(con, training_id, ids):
                     [(training_id, i) for i in ids])
 
 
-def _free_pin(con):
-    """Zufällige PIN, die keine andere Übung hat (die PIN allein wählt die Übung)."""
-    taken = {r[0] for r in con.execute("SELECT checkin_pin FROM training WHERE checkin_pin IS NOT NULL")}
-    while True:
-        pin = f"{secrets.randbelow(10 ** PIN_LENGTH):0{PIN_LENGTH}d}"
-        if pin not in taken:
-            return pin
+def normalize_word(word):
+    """Anmeldewort vergleichbar machen: Unicode normalisieren, klein, Leerraum zusammengezogen."""
+    return " ".join(unicodedata.normalize("NFKC", word or "").lower().split())
+
+
+def _check_word(word):
+    word = normalize_word(word)
+    if not WORD_MIN <= len(word) <= WORD_MAX or not all(c.isalnum() or c in " -" for c in word):
+        raise ValueError(f"Das Anmeldewort braucht {WORD_MIN} bis {WORD_MAX} Zeichen (Buchstaben, Ziffern, Leerzeichen, "
+                         f"Bindestrich).")
+    return word
+
+
+def _word_taken(con, word, started_at, ended_at, own_id=None):
+    """Hat eine andere Übung das Wort in einem überlappenden Zeitraum? (Gültig von einem Tag vor Beginn bis einen Tag
+    nach Ende; das Wort allein wählt die Übung, also darf es dort nur einmal vorkommen.)"""
+    return con.execute(
+        "SELECT 1 FROM training WHERE checkin_pin = ? AND id IS NOT ? AND date(started_at, '-1 day') <= "
+        "date(?, '+1 day') AND date(?, '-1 day') <= date(ended_at, '+1 day')",
+        (word, own_id, ended_at, started_at)).fetchone() is not None
+
+
+def suggest_word(con, started_at, ended_at, own_id=None):
+    """Vorschlag: das Wort der letzten Übung (wiederkehrender Übungsdienst), sonst ein zufälliges freies aus WORDS."""
+    last = con.execute("SELECT checkin_pin FROM training WHERE checkin_pin IS NOT NULL AND id IS NOT ? "
+                       "ORDER BY started_at DESC, id DESC LIMIT 1", (own_id,)).fetchone()
+    if last and not _word_taken(con, last[0], started_at, ended_at, own_id):
+        return last[0]
+    free = [w for w in map(normalize_word, WORDS) if not _word_taken(con, w, started_at, ended_at, own_id)]
+    return secrets.choice(free) if free else f"{normalize_word(secrets.choice(WORDS))} {secrets.randbelow(900) + 100}"
+
+
+def _word_for(con, clean, word, own_id=None):
+    """Gewähltes (geprüftes) oder vorgeschlagenes Anmeldewort für den Zeitraum der Übung."""
+    if not (word or "").strip():
+        return suggest_word(con, clean["started_at"], clean["ended_at"], own_id)
+    word = _check_word(word)
+    if _word_taken(con, word, clean["started_at"], clean["ended_at"], own_id):
+        raise ValueError("Dieses Anmeldewort ist zur selben Zeit schon für eine andere Übung vergeben.")
+    return word
 
 
 def create(con, fields, member_ids=(), new_members=()):
     clean = _clean(fields)
     ids = _participants(con, member_ids, new_members)
-    clean["checkin_pin"] = _free_pin(con)
+    clean["checkin_pin"] = _word_for(con, clean, fields.get("checkin_word"))
     training_id = con.execute(
         "INSERT INTO training (year, started_at, ended_at, topic, trainer, place, category, notes, csa_load, checkin_pin) "
         "VALUES (:year, :started_at, :ended_at, :topic, :trainer, :place, :category, :notes, :csa_load, :checkin_pin)",
@@ -99,7 +137,7 @@ def create(con, fields, member_ids=(), new_members=()):
     return training_id
 
 
-_checkin_lock = threading.Lock()      # nur ein Worker: Zähler der falschen PINs und Obergrenze der Warteschlange
+_checkin_lock = threading.Lock()      # nur ein Worker: Zähler der falschen Anmeldeworte und Obergrenze der Warteschlange
 
 
 def _fails(con, day):
@@ -108,23 +146,24 @@ def _fails(con, day):
     return data.get("n", 0) if data.get("day") == day else 0
 
 
-def check_in(con, pin, last_name, first_name, now):
-    """Anmeldung einer Person zur Übung des Tages (QR-Code, ohne Benutzerkonto) – nur mit der PIN dieser Übung.
+def check_in(con, word, last_name, first_name, now):
+    """Anmeldung einer Person zur Übung des Tages (QR-Code, ohne Benutzerkonto) – nur mit dem Anmeldewort dieser Übung.
 
     Die Anmeldung landet in der Warteschlange `training_checkin` (Quarantäne): weder Personenstamm noch Teilnahme
-    werden angefasst, bis die Übungsleitung sie bestätigt. Eine Übung entsteht nie hierdurch. Die PIN gilt nur an den
-    Tagen der Übung; falsche PINs werden je Wehr und Tag gezählt (dauerhaft, `setting`). Rückgabe: Übungs-ID, bei
-    falscher PIN None (der Fehlversuch wird gespeichert, deshalb keine Ausnahme); `Locked` bei Sperre."""
+    werden angefasst, bis die Übungsleitung sie bestätigt. Eine Übung entsteht nie hierdurch. Das Wort gilt von einem Tag
+    vor Beginn bis einen Tag nach Ende der Übung; falsche Worte werden je Wehr und Tag gezählt (dauerhaft, `setting`).
+    Rückgabe: Übungs-ID, bei falschem Wort None (der Fehlversuch wird gespeichert, deshalb keine Ausnahme); `Locked`
+    bei Sperre."""
     last, first = " ".join((last_name or "").split()), " ".join((first_name or "").split())
-    pin = "".join(c for c in (pin or "") if c.isdigit())
+    word = normalize_word(word)
     day = now.date().isoformat()
     with _checkin_lock:
         fails = _fails(con, day)
         if fails >= MAX_PIN_FAILS:
-            raise Locked("Zu viele falsche PINs. Die Anmeldung ist für heute gesperrt – bitte die Übungsleitung "
+            raise Locked("Zu viele falsche Anmeldeworte. Die Anmeldung ist für heute gesperrt – bitte die Übungsleitung "
                          "ansprechen.")
-        row = con.execute("SELECT id FROM training WHERE checkin_pin = ?",
-                          (pin,)).fetchone() if len(pin) == PIN_LENGTH else None
+        row = con.execute("SELECT id FROM training WHERE checkin_pin = ? AND date(started_at, '-1 day') <= ? "
+                          "AND ? <= date(ended_at, '+1 day')", (word, day, day)).fetchone() if word else None
         if not row:
             con.execute("INSERT INTO setting (key, value) VALUES ('checkin_fails', ?) ON CONFLICT(key) DO UPDATE "
                         "SET value = excluded.value", (json.dumps({"day": day, "n": fails + 1}),))
@@ -141,13 +180,16 @@ def check_in(con, pin, last_name, first_name, now):
     return row["id"]
 
 
-def new_pin(con, training_id):
-    """Neue PIN für die Übung (die bisherige gilt nicht mehr, auch für ältere Übungen ohne PIN)."""
-    if not con.execute("SELECT 1 FROM training WHERE id = ?", (training_id,)).fetchone():
+def new_word(con, training_id):
+    """Neues Anmeldewort für die Übung (das bisherige gilt nicht mehr, auch für ältere Übungen ohne Wort)."""
+    row = con.execute("SELECT started_at, ended_at, checkin_pin FROM training WHERE id = ?", (training_id,)).fetchone()
+    if not row:
         raise KeyError(training_id)
-    pin = _free_pin(con)
-    con.execute("UPDATE training SET checkin_pin = ? WHERE id = ?", (pin, training_id))
-    return pin
+    free = [w for w in map(normalize_word, WORDS)
+            if w != row["checkin_pin"] and not _word_taken(con, w, row["started_at"], row["ended_at"], training_id)]
+    word = secrets.choice(free) if free else f"{normalize_word(secrets.choice(WORDS))} {secrets.randbelow(900) + 100}"
+    con.execute("UPDATE training SET checkin_pin = ? WHERE id = ?", (word, training_id))
+    return word
 
 
 def accept_checkins(con, training_id, checkin_id=None):
@@ -183,10 +225,15 @@ def reject_checkin(con, training_id, checkin_id):
 def update(con, training_id, fields, revision, member_ids=(), new_members=()):
     clean = _clean(fields)
     ids = _participants(con, member_ids, new_members)
+    current = con.execute("SELECT checkin_pin FROM training WHERE id = ?", (training_id,)).fetchone()
+    if not current:
+        raise KeyError(training_id)
+    # leer = bisheriges Wort behalten, aber auch dann gegen den (ggf. geänderten) Zeitraum prüfen
+    clean["checkin_pin"] = _word_for(con, clean, fields.get("checkin_word") or current[0], training_id)
     cursor = con.execute(
         "UPDATE training SET year = :year, started_at = :started_at, ended_at = :ended_at, topic = :topic, "
         "trainer = :trainer, place = :place, category = :category, notes = :notes, csa_load = :csa_load, "
-        "revision = revision + 1, "
+        "checkin_pin = :checkin_pin, revision = revision + 1, "
         "modified = datetime('now', 'localtime') WHERE id = :id AND revision = :revision",
         {**clean, "id": training_id, "revision": revision})
     if not cursor.rowcount:
@@ -210,7 +257,7 @@ def duration_min(row):
 
 def load(con, year=None, training_id=None, with_checkin=False):
     """Übungen (neueste zuerst) mit Teilnehmern [{id, name}] und Dauer in Minuten. Nur mit `with_checkin` (Recht zum
-    Ändern) auch die PIN und die wartenden Anmeldungen [{id, name, match}] (match = Name der erkannten Person)."""
+    Ändern) auch das Anmeldewort und die wartenden Anmeldungen [{id, name, match}] (match = Name der erkannten Person)."""
     sql, params = "SELECT * FROM training", []
     if training_id is not None:
         sql, params = sql + " WHERE id = ?", [training_id]
