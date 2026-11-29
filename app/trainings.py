@@ -29,6 +29,14 @@ class Stale(ValueError):
     """Die Übung wurde seit dem Öffnen geändert."""
 
 
+CHECKIN_LOCKED = ("Zu viele falsche Anmeldeworte. Die Anmeldung ist für heute gesperrt – bitte die Übungsleitung "
+                  "ansprechen.")
+CHECKIN_NO_LAST_NAME = "Bitte den Nachnamen angeben."
+CHECKIN_NAME_TOO_LONG = "Der Name ist zu lang."
+CHECKIN_QUEUE_FULL = "Für diese Übung liegen schon sehr viele Anmeldungen vor. Bitte die Übungsleitung ansprechen."
+CHECKIN_ERRORS = (CHECKIN_NO_LAST_NAME, CHECKIN_NAME_TOO_LONG, CHECKIN_QUEUE_FULL)
+
+
 class Locked(ValueError):
     """Zu viele falsche Anmeldeworte: Die Anmeldung per QR-Code ist für heute gesperrt."""
 
@@ -160,8 +168,7 @@ def check_in(con, word, last_name, first_name, now):
     with _checkin_lock:
         fails = _fails(con, day)
         if fails >= MAX_PIN_FAILS:
-            raise Locked("Zu viele falsche Anmeldeworte. Die Anmeldung ist für heute gesperrt – bitte die Übungsleitung "
-                         "ansprechen.")
+            raise Locked(CHECKIN_LOCKED)
         row = con.execute("SELECT id FROM training WHERE checkin_pin = ? AND date(started_at, '-1 day') <= ? "
                           "AND ? <= date(ended_at, '+1 day')", (word, day, day)).fetchone() if word else None
         if not row:
@@ -169,12 +176,12 @@ def check_in(con, word, last_name, first_name, now):
                         "SET value = excluded.value", (json.dumps({"day": day, "n": fails + 1}),))
             return None
         if not last:
-            raise ValueError("Bitte den Nachnamen angeben.")
+            raise ValueError(CHECKIN_NO_LAST_NAME)
         if len(last) > 60 or len(first) > 60:
-            raise ValueError("Der Name ist zu lang.")
+            raise ValueError(CHECKIN_NAME_TOO_LONG)
         if con.execute("SELECT COUNT(*) FROM training_checkin WHERE training_id = ?", (row["id"],)).fetchone()[0] \
                 >= MAX_QUEUE:
-            raise ValueError("Für diese Übung liegen schon sehr viele Anmeldungen vor. Bitte die Übungsleitung ansprechen.")
+            raise ValueError(CHECKIN_QUEUE_FULL)
         con.execute("INSERT OR IGNORE INTO training_checkin (training_id, last_name, first_name) VALUES (?, ?, ?)",
                     (row["id"], last, first))
     return row["id"]

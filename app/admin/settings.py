@@ -10,7 +10,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from app import domain, fees, store, tenancy, theme
+from app import domain, fees, messages, store, tenancy, theme
 from app.rbac import PLAN_RELEASE, SETTINGS
 from app.bks_common import PERSON_VEHICLE
 from app.tenant_config import UNIT_MARKER, TenantConfig, Vehicle, prefixes_of
@@ -331,7 +331,8 @@ def theme_check(c: Colors, a: tenancy.Access = Depends(access)):
     try:
         colors = theme.normalize(c.colors)
     except ValueError as e:
-        return {"problems": [str(e)], "palette": None}
+        return {"problems": [messages.known(e, (theme.COLOR_FORMAT, theme.COLOR_NEEDS_BRAND), theme.COLOR_FORMAT)],
+                "palette": None}
     return {"problems": theme.check(colors), "palette": theme.palette(colors) if colors else None}
 
 

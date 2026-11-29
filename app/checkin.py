@@ -18,7 +18,7 @@ import time
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse
 
-from app import auth, tenancy, theme, trainings
+from app import auth, messages, tenancy, theme, trainings
 
 router = APIRouter()
 
@@ -144,10 +144,11 @@ def register(token: str, request: Request, first_name: str = Form(""), last_name
     try:
         with tenant.connection() as con:
             found = trainings.check_in(con, word, last_name, first_name, now)
-    except trainings.Locked as e:
-        return _page(tenant, f'<p role="alert"><strong>{html.escape(str(e))}</strong></p>', 429)
+    except trainings.Locked:
+        return _page(tenant, f'<p role="alert"><strong>{html.escape(trainings.CHECKIN_LOCKED)}</strong></p>', 429)
     except ValueError as e:
-        return _page(tenant, _form(first_name, last_name, str(e), word), 422)
+        message = messages.known(e, trainings.CHECKIN_ERRORS, "Bitte die Angaben prüfen.")
+        return _page(tenant, _form(first_name, last_name, message, word), 422)
     if found is None:       # absichtlich nicht unterscheiden: falsches Wort, keine Übung heute, abgelaufenes Wort
         return _page(tenant, _form(first_name, last_name, "Das Anmeldewort stimmt nicht.", ""), 403)
     name = html.escape(" ".join(f"{first_name} {last_name}".split()))

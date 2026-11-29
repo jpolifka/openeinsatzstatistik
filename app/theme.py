@@ -69,6 +69,10 @@ def _darken_until(color, minimum, against=WHITE):
     return color
 
 
+COLOR_FORMAT = "Farben bitte als #RRGGBB angeben."
+COLOR_NEEDS_BRAND = "Bitte zuerst die Hauptfarbe wählen."
+
+
 def normalize(colors):
     """{"brand": "#rrggbb", "brand_dark": "#rrggbb" | None} prüfen und vereinheitlichen; ValueError bei Unsinn."""
     result = {}
@@ -77,10 +81,10 @@ def normalize(colors):
         if value in (None, ""):
             continue
         if not isinstance(value, str) or not HEX.fullmatch(value):
-            raise ValueError(f"Farbe „{value}“: bitte als #RRGGBB angeben.")
+            raise ValueError(COLOR_FORMAT)
         result[key] = value.upper()
     if result and "brand" not in result:
-        raise ValueError("Bitte zuerst die Hauptfarbe wählen.")
+        raise ValueError(COLOR_NEEDS_BRAND)
     return result
 
 

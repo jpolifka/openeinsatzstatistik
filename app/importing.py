@@ -287,6 +287,12 @@ def keep_for_debug(files):
         log.exception("DEBUG: Bericht nicht abgelegt")
 
 
+def _text(error):
+    """Der von uns selbst formulierte Text einer Ausnahme (erstes Argument), nie ein Stack-Trace."""
+    first = error.args[0] if error.args else ""
+    return first if isinstance(first, str) else ""
+
+
 def read_files(files, tenants, email=None, progress=None):
     """Alle Berichtsarten ausschließlich lesen; Schreiben erfolgt erst nach Bestätigung. files: [(Anzeigename,
     Pfad)] (Spool.files). Mehrere Dateien gleichzeitig (parser_worker.WORKERS), Ergebnisse in der Reihenfolge der
@@ -316,7 +322,7 @@ def read_files(files, tenants, email=None, progress=None):
                 raise failure
             r, tenant = result
         except Skipped as e:
-            notes.append({"file": filename, "message": str(e)})
+            notes.append({"file": filename, "message": _text(e)})
             continue
         except Forward as f:
             with open(path, "rb") as fh:         # nur Berichte zur Weitergabe werden ganz geladen
@@ -325,7 +331,7 @@ def read_files(files, tenants, email=None, progress=None):
             continue
         except Exception as e:  # defekte oder fremde Datei: melden, Rest weiter lesen
             log.exception("Bericht %s", filename)
-            message = str(e) if isinstance(e, ValueError) and str(e) else parser_worker.GENERIC_ERROR
+            message = (_text(e) if isinstance(e, ValueError) else "") or parser_worker.GENERIC_ERROR
             errors.append({"file": filename, "message": message})
             continue
         if tenant:
