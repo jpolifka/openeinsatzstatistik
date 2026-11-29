@@ -183,11 +183,6 @@ async def forbidden(_request, exc):
 access = auth.access
 
 
-
-
-
-
-
 # ---------------------------------------------------------------- Seiten
 @app.get("/")
 def index():

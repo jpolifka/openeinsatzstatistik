@@ -94,12 +94,13 @@ Code und `docker-compose.yml` enthalten keine Standardwerte. Ohne `.env` startet
 | `MAIL_FROM`    | mit `SMTP_HOST` | Absender, z. B. `Einsatzstatistik <statistik@example.org>` – Adresse des Postfachs oder ein Alias davon |
 | `DKIM_SELECTOR`, `DKIM_KEY_FILE` | empfohlen | DKIM-Signatur durch die App, siehe [Mailversand](#mailversand) |
 | `DPA_*`        | für den AVV | Angaben zum Auftragnehmer, Hosting, Datensicherung, Mail-Anbieter (siehe [Datenschutz](#datenschutz)) |
-| `SECRET_KEY`   | nein        | Schlüssel für die Anmeldelinks. Leer = wird als `daten/session.key` erzeugt |
+| `SECRET_KEY`   | nein        | Schlüssel für die Anmeldelinks, mindestens 32 Zeichen (sonst startet die App nicht). Leer = wird als `daten/session.key` erzeugt |
+| `FORWARDED_ALLOW_IPS` | hinter Proxy | Adresse(n) des Reverse Proxys, deren `X-Forwarded-For` vertraut wird (z. B. `172.18.0.0/16`); nie `*`, wenn der Port direkt erreichbar ist |
 | `APP_BIND`     | nein        | Host-Adresse der Portbindung, Standard `127.0.0.1`; `0.0.0.0` nur bei bewusst benötigtem direktem Netzwerkzugriff |
 | `APP_UID`, `APP_GID` | nein  | Container-Benutzer übersteuern (Standard: Besitzer von `daten/`, root ist nicht erlaubt) |
 
 **Reverse Proxy:** Die App muss an der Wurzel der Domain laufen (nicht unter einem Unterpfad).
-Weiterleitungen sind relative Pfade, `X-Forwarded-*`-Header werden nicht benötigt. Bei nginx
+Weiterleitungen sind relative Pfade. Die Begrenzung der QR-Anmeldung je Gerät (`app/checkin.py`) braucht aber die echte Adresse des Besuchers: Der Proxy muss `X-Forwarded-For` setzen, und `FORWARDED_ALLOW_IPS` (von uvicorn gelesen) muss seine Adresse bzw. sein Docker-Netz nennen, sonst sehen alle Besucher wie eine Adresse aus und teilen sich das Limit. Bei nginx
 `client_max_body_size` für den Upload-Weg `/api/reports` auf etwa 105 MB setzen (Berichte und ZIP-Dateien, höchstens 100 MB je Upload), sonst genügen 2 MB – die App lehnt größere Anfragen an allen anderen Wegen ab (`app/request_limits.py`). Die Beispielkonfiguration in `deploy/nginx/` macht das je `location`.
 
 **Anmeldung:** Ist `ADMIN_EMAILS` gesetzt, fragt die App nach der E-Mail-Adresse und schickt
@@ -367,9 +368,6 @@ Was die einzelnen Felder und Kennzahlen bedeuten, erklärt die Online-Hilfe in d
 - **CI** (GitHub Actions): `checks.yml` prüft Python 3.14 (wie das Image), Lock, Sicherheitsaudit,
   JavaScript-Syntax und Frontend-Tests; `audit.yml` wiederholt das Sicherheitsaudit wöchentlich, damit neue
   Schwachstellen auch ohne Codeänderung auffallen.
-
-Der Stand der Härtung steht in [REVIEW_IMPLEMENTATION.md](REVIEW_IMPLEMENTATION.md) (Rückblick auf den
-Review, kein Betriebshandbuch).
 
 ## Entwicklung
 

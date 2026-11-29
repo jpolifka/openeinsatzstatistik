@@ -23,3 +23,7 @@ __pycache__/
 /.impeccable/critique/
 /.impeccable/live/
 /.impeccable/hook.cache.json
+
+# Testläufe und lokale Schlüssel
+.coverage
+session.key
