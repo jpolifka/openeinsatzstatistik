@@ -3,6 +3,7 @@
 """
 import datetime as dt
 import logging
+import os
 import re
 import unicodedata
 
@@ -22,9 +23,18 @@ upload_slots = UploadSlots()    # gleichzeitig verarbeitete Uploads
 
 
 # ---------------------------------------------------------------- Hilfsfunktionen
+MAX_FILENAME_BYTES = 120
+
+
 def safe_filename(name):
     name = unicodedata.normalize("NFC", name or "").replace("\\", "/").split("/")[-1]
-    return re.sub(r"[^\w.\- äöüÄÖÜß()]", "_", name) or "datei"
+    name = re.sub(r"[^\w.\- äöüÄÖÜß()]", "_", name) or "datei"
+    if len(name.encode()) > MAX_FILENAME_BYTES:      # Dateisysteme erlauben 255 Bytes; die Endung bleibt erhalten
+        stem, ext = os.path.splitext(name)
+        ext = ext if len(ext) <= 10 else ""
+        stem = stem.encode()[:MAX_FILENAME_BYTES - len(ext.encode()) - 10].decode(errors="ignore")
+        name = stem + ext
+    return name
 
 
 def _rounded(value):

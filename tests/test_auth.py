@@ -264,3 +264,27 @@ def test_public_base_url_must_be_https(monkeypatch):
     monkeypatch.setattr(auth, "BASE_URL", "http://einsatz.example.org")
     with pytest.raises(RuntimeError, match="https"):
         auth.check_config()
+
+
+# ---------------------------------------------------------------- Signaturschlüssel
+def test_short_secret_key_stops_startup(monkeypatch):
+    monkeypatch.setattr(auth, "SECRET_KEY", "kurz")
+    with pytest.raises(RuntimeError, match="zu kurz"):
+        auth.check_config()
+
+
+def test_empty_or_short_key_file_is_replaced(data_dir, monkeypatch):
+    monkeypatch.setattr(auth, "SECRET_KEY", "")
+    path = data_dir / "session.key"
+    for broken in ("", "abc\n"):          # z. B. Abbruch beim ersten Start
+        path.write_text(broken)
+        monkeypatch.setattr(auth, "_key", None)
+        key = auth._secret()
+        assert len(key) >= auth.MIN_KEY_LENGTH and path.read_text().strip().encode() == key
+    assert not list(data_dir.glob("session.key.*"))      # keine Temp-Datei übrig
+
+
+def test_long_filename_is_shortened_keeping_extension():
+    from app.api.common import safe_filename
+    name = safe_filename("ä" * 300 + ".pdf")
+    assert name.endswith(".pdf") and len(name.encode()) <= 120

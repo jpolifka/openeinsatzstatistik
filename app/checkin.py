@@ -149,8 +149,7 @@ def register(token: str, request: Request, first_name: str = Form(""), last_name
     except ValueError as e:
         return _page(tenant, _form(first_name, last_name, str(e), pin), 422)
     if found is None:       # absichtlich nicht unterscheiden: falsche PIN, keine Übung heute, abgelaufene PIN
-        return _page(tenant, _form(first_name, last_name, "Die PIN ist ungültig "
-                                   "", ""), 403)
+        return _page(tenant, _form(first_name, last_name, "Die PIN ist ungültig.", ""), 403)
     name = html.escape(" ".join(f"{first_name} {last_name}".split()))
     return _page(tenant, f"<p>Danke, <strong>{name}</strong>. Deine Anmeldung ist bei der Übungsleitung eingegangen "
                          f"und wird dort bestätigt.</p>"

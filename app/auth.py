@@ -91,6 +91,10 @@ def check_config():
     if AUTH_DISABLED and not _bind_is_local():
         raise RuntimeError("AUTH_DISABLED=1 gibt es nur mit lokaler Bindung (APP_BIND=127.0.0.1): "
                            "sonst wäre jeder im Netz Superadmin.")
+    if SECRET_KEY and len(SECRET_KEY) < MIN_KEY_LENGTH:
+        # Ein kurzer Schlüssel macht die signierten Anmeldelinks erratbar
+        raise RuntimeError(f"SECRET_KEY ist zu kurz (mindestens {MIN_KEY_LENGTH} Zeichen). Erzeugen: "
+                           "python -c \"import secrets; print(secrets.token_hex(32))\"")
     if os.environ.get("ALLOWED_DOMAINS"):
         raise RuntimeError("ALLOWED_DOMAINS gibt es nicht mehr: BASE_DOMAIN setzen und je VG eine Subdomain "
                            "festlegen (siehe README)")
@@ -114,19 +118,35 @@ def check_config():
     mail.check_config()
 
 
+MIN_KEY_LENGTH = 32
+
+
 def _secret():
     global _key
     if _key is None:
         if SECRET_KEY:
             _key = SECRET_KEY.encode()
         else:
-            path = os.path.join(os.path.abspath(db.DATA_DIR), "session.key")
-            if not os.path.exists(path):
-                with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-                    f.write(secrets.token_hex(32))
-            with open(path) as f:
-                _key = f.read().strip().encode()
+            _key = _key_file()
     return _key
+
+
+def _key_file():
+    """Schlüssel aus daten/session.key. Fehlt die Datei oder ist sie zu kurz (z. B. nach einem Abbruch beim
+    ersten Start), wird sie atomar neu erzeugt: erst in eine Temp-Datei schreiben, dann umbenennen."""
+    path = os.path.join(os.path.abspath(db.DATA_DIR), "session.key")
+    try:
+        with open(path) as f:
+            key = f.read().strip()
+    except FileNotFoundError:
+        key = ""
+    if len(key) < MIN_KEY_LENGTH:
+        key = secrets.token_hex(32)
+        temp = f"{path}.{os.getpid()}.tmp"
+        with open(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            f.write(key)
+        os.replace(temp, path)
+    return key.encode()
 
 
 # ---------------------------------------------------------------- Signierte Token
@@ -436,7 +456,7 @@ def verify_code(request: Request, email: str = Form(""), code: str = Form("")):
 
 
 def _start_session(request, email):
-    log.info("Anmeldung: %s", email)
+    log.info("Anmeldung erfolgreich")
     tenancy.record_login(email)
     response = RedirectResponse("/", 303)
     response.set_cookie(COOKIE, create_session(email, request.headers.get("user-agent", "")), max_age=SESSION_TTL, httponly=True,
