@@ -8,14 +8,11 @@ permissions:
 jobs:
   python:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ['3.15']      # wie das Docker-Image
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python }}
+          python-version: '3.15'      # wie das Docker-Image; Checkname bleibt „python“ (Branch-Protection)
       # Der Lock ist maßgeblich: jede feste Version aus requirements.txt muss darin genauso stehen
       - run: python tools/check_lock.py
       - run: python -m pip install ruff==0.17.6
