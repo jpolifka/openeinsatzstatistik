@@ -7,7 +7,8 @@ Alles ist ausgedacht. Die Einrichtung (Kennung, Fahrzeuge, Personen) passt zu de
 gewollte Abweichungen nur sauber gepflegte Daten:
   1. Eine Person (Fiktiv, Mia) steht nicht im Personalstamm und wird beim Einlesen neu angelegt.
   2. Im Scheunenbrand hilft ein Fahrzeug einer Nachbar-VG (FL NR#.NBV), das keiner Wehr gehört.
-Aufruf: python -m app.demo   (legt in DATA_DIR an, was fehlt; ist die Demo-VG schon da, passiert nichts)
+Aufruf: python -m app.demo [--data]   (legt in DATA_DIR an, was fehlt; ist die Demo-VG schon da, passiert nichts;
+--data füllt sie zusätzlich mit erfundenen Einsätzen, Übungen und Atemschutz-Einträgen, siehe app/demo_data.py)
 Gedacht für Vorführungen und Nutzertests, nicht für den Betrieb.
 """
 from app import db, fees, tenancy
@@ -96,4 +97,8 @@ def seed():
 
 
 if __name__ == "__main__":
+    import sys
     print("Demo-Daten angelegt." if seed() else "Demo-Daten sind schon vorhanden.")
+    if "--data" in sys.argv[1:]:      # zusätzlich Einsätze, Übungen und Atemschutz (app/demo_data.py)
+        from app import demo_data
+        print("Einsätze, Übungen und Atemschutz angelegt." if demo_data.seed_data() else "Einsätze sind schon vorhanden.")
