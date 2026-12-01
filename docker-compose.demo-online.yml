@@ -1,0 +1,31 @@
+# Öffentliche Demo mit erfundenen Daten hinter einem Reverse Proxy, z. B. https://demo.example.org – nie mit echten Berichten.
+#   DEMO_BASE_URL=https://demo.example.org docker compose -f docker-compose.demo-online.yml up -d --build
+# Anmeldung nur über das feste Demo-Login (PIN 12345678) und nur, wenn die aufgerufene Domain mit „demo.“ beginnt.
+# Der Proxy muss den Host-Header unverändert durchreichen (siehe deploy/caddy/demo.Caddyfile). Daten liegen nur im Container.
+name: openeinsatzstatistik-demo-online
+
+services:
+  demo:
+    build:
+      context: .
+      target: app
+    image: openeinsatzstatistik-web
+    ports:
+      # Bei einem Proxy auf einem anderen Host: "0.0.0.0:8113:8112" bzw. die Adresse im Proxy-Netz (nur dorthin freigeben)
+      - "${DEMO_BIND:-127.0.0.1}:8113:8112"
+    environment:
+      DATA_DIR: /daten
+      BASE_URL: ${DEMO_BASE_URL:?DEMO_BASE_URL setzen, z. B. https://demo.example.org}
+      ADMIN_EMAILS: demo@demo.invalid
+      DEMO_LOGIN_EMAIL: demo@demo.invalid
+      APP_BIND: ${DEMO_BIND:-127.0.0.1}
+      FORWARDED_ALLOW_IPS: ${DEMO_PROXY_IP:-127.0.0.1}
+    tmpfs:
+      - /daten:size=256m,mode=1777
+      - /tmp:size=256m,mode=1777
+    entrypoint: []
+    user: "10001:10001"
+    command: ["sh", "-c", "python -m app.demo && exec uvicorn app.main:app --host 0.0.0.0 --port 8112"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
