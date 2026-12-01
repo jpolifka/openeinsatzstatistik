@@ -1,5 +1,6 @@
 # Öffentliche Demo mit erfundenen Daten hinter einem Reverse Proxy, z. B. https://demo.example.org – nie mit echten Berichten.
-#   DEMO_BASE_URL=https://demo.example.org docker compose -f docker-compose.demo-online.yml up -d --build
+#   Einmalig in .env neben dieser Datei: DEMO_BASE_URL=https://demo.example.org – dann genügt
+#   docker compose -f docker-compose.demo-online.yml up -d --build
 # Anmeldung nur über das feste Demo-Login (PIN 12345678) und nur, wenn die aufgerufene Domain mit „demo.“ beginnt.
 # Der Proxy muss den Host-Header unverändert durchreichen (siehe deploy/caddy/demo.Caddyfile). Daten liegen nur im Container.
 name: openeinsatzstatistik-demo-online
@@ -10,6 +11,8 @@ services:
       context: .
       target: app
     image: openeinsatzstatistik-web
+    # Fester Name, damit der Caddy im selben Docker-Netz die Demo erreicht: reverse_proxy openeinsatzstatistik-demo:8112
+    container_name: openeinsatzstatistik-demo
     ports:
       # Bei einem Proxy auf einem anderen Host: "0.0.0.0:8113:8112" bzw. die Adresse im Proxy-Netz (nur dorthin freigeben)
       - "${DEMO_BIND:-127.0.0.1}:8113:8112"
