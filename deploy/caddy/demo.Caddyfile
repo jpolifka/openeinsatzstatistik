@@ -1,0 +1,7 @@
+# Beispiel für den Caddy im anderen Projekt: Demo unter demo.example.org, die App läuft auf einem anderen Host
+# (docker-compose.demo-online.yml). Das feste Demo-Login greift nur, wenn der Host-Header mit „demo.“ beginnt;
+# Caddy reicht den Host standardmäßig unverändert durch und setzt X-Forwarded-For/-Proto selbst.
+# TLS-Zertifikat holt Caddy automatisch. In der App FORWARDED_ALLOW_IPS (DEMO_PROXY_IP) auf die Adresse von Caddy setzen.
+demo.example.org {
+	reverse_proxy demo-host.internal:8113   # anderer Host: Name oder Adresse des Demo-Servers
+}
