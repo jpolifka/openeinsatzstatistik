@@ -473,4 +473,5 @@ Die Oberfläche nutzt Systemschriften; jede Wehr kann in den Einstellungen eine 
 
 Mitmachen und Sicherheitsmeldungen: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
 Demo mit erfundenen Daten: `docker compose -f docker-compose.demo.yml up --build` → http://localhost:8113.
+Öffentliche Demo hinter einem Proxy (`demo.<domain>`): `DEMO_BASE_URL=https://demo.example.org docker compose -f docker-compose.demo-online.yml up -d --build`. Die Anmeldung ist dort die feste PIN `12345678`, aber nur, wenn der aufgerufene Host mit `demo.` beginnt und `DEMO_LOGIN_EMAIL` gesetzt ist (nie im Betrieb setzen). Proxy-Beispiel mit Verweis auf den Demo-Host: `deploy/nginx/demo.conf`.
 Nutzertests und Verbreitung: [docs/](docs/).
