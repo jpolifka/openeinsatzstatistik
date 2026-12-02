@@ -10,7 +10,7 @@ from conftest import grant, login, make_tenant
 PUBLIC = {"/health", "/login", "/logout", "/auth/verify", "/auth/code", "/"}
 # Endpunkte mit Einsatz-, Wehr- oder VG-Bezug: Rechte prüft der Endpunkt je Bereich (Matrix in test_access.py)
 SCOPED = {
-    "/api/incidents/{key}", "/api/members", "/api/admin/{slug}/settings", "/api/admin/{slug}/keywords",
+    "/api/incidents/{key}", "/api/incidents/delete", "/api/members", "/api/admin/{slug}/settings", "/api/admin/{slug}/keywords",
     "/api/admin/{slug}/keywords/import", "/api/admin/{slug}/keywords/template", "/api/admin/{slug}/keywords/{code}", "/api/admin/{slug}/members", "/api/admin/{slug}/members/{member_id}",
     "/api/admin/{slug}/members/{member_id}/merge", "/api/admin/{slug}/members/{member_id}/transfer",
     "/api/admin/{slug}/assets/{name}", "/api/admin/{slug}/response-plan",
@@ -29,7 +29,7 @@ SELECTED = {
     "/api/atemschutz/me/entries/{entry_id}", "/api/atemschutz/me/medical", "/api/atemschutz/me/medical/{medical_id}",
     "/api/atemschutz/me/reminder", "/api/atemschutz/summary", "/api/atemschutz/people/{member_id}", "/api/atemschutz/cosign", "/api/atemschutz/cosign/{entry_id}",
     "/api/config", "/api/dpa", "/api/evaluation", "/api/export", "/api/export/summary", "/api/feedback",
-    "/api/incidents", "/api/notices", "/api/notices/{notice_id}/done", "/api/pending", "/api/pending/read",
+    "/api/incidents", "/api/incidents/delete-all", "/api/notices", "/api/notices/{notice_id}/done", "/api/pending", "/api/pending/read",
     "/api/pending/{key}", "/api/records", "/api/records/review-all", "/api/records/{bks_record_id}/fees",
     "/api/records/{bks_record_id}/review", "/api/reports", "/api/reports/accept", "/api/reports/cancel",
     "/api/reports/jobs/{job}", "/api/scope", "/api/theme.css", "/api/trainings",

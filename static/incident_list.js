@@ -26,7 +26,7 @@ async function loadIncidents() {
   if (!state.incidents || state.incidents.year !== state.year) {
     const year = state.year, data = await api(`/api/incidents?year=${year}`);
     data.incidents = data.incidents.filter((i) => !pendingDeletes.has(i.id));   // gelöscht, Rückgängig noch möglich
-    if (year === state.year) state.incidents = data;
+    if (year === state.year) { state.incidents = data; state.selected.clear(); }
   }
 }
 
@@ -236,6 +236,17 @@ function renderIncidents() {
     `<button type="button" data-category="${c.code}" class="${state.category === c.code ? "active" : count(c.code) ? "" : "empty"}" aria-pressed="${state.category === c.code}" ${c.code !== "all" ? `data-tip="${c.name}"` : ""}>${c.code === "all" ? c.name : c.code}<span class="count">${count(c.code)}</span></button>`).join("");
 
   renderListControls(list);
+  // Auch bei leerer Liste (anderes Jahr): „Alle Einsätze löschen“ kann alle Jahre betreffen
+  const bulk = can("incidents.bulk_delete") || list.some((e) => e.can_bulk_delete);
+  if (!bulk) state.selecting = false;
+  const selecting = state.selecting;
+  for (const id of state.selected) if (!list.some((e) => e.id === id)) state.selected.delete(id);
+  const select = $("#btn-select");
+  select.hidden = !bulk;
+  select.classList.toggle("active", selecting);
+  select.textContent = selecting ? "Auswahl beenden" : "Auswählen";
+  select.setAttribute("aria-pressed", String(selecting));
+  $("#incident-table").classList.toggle("selecting", selecting);
   const visible = visibleIncidents();
   const limit = config.default_limit, withTenant = Boolean(config.vg);
   const tenantNames = Object.fromEntries(config.tenants.map((t) => [t.slug, t.name]));
@@ -249,7 +260,7 @@ function renderIncidents() {
     const arrival = e.arrival_min == null ? `<span class="muted">–</span>`
       : `<span class="arrival ${e.on_time ? "" : "late"}" data-tip="${e.on_time ? "innerhalb" : "nicht innerhalb"} von ${limit} Minuten">${minutes(e.arrival_min)}${lateMark(!e.on_time, limit)}</span>`;
     return `<tr class="row ${open ? "open" : ""}" data-id="${e.id}">
-      <td><button type="button" class="btn btn-light btn-small" aria-expanded="${open}" aria-label="Details zu Einsatz ${esc(e.number ?? "ohne Nummer")}">${orDash(e.number)}</button></td>
+      <td>${selecting && e.can_bulk_delete ? `<label class="select-box"><input type="checkbox" data-select="${esc(e.id)}" ${state.selected.has(e.id) ? "checked" : ""} aria-label="Einsatz ${esc(e.number ?? "ohne Nummer")} vom ${formatDate(e.started_at)} auswählen"></label>` : ""}<button type="button" class="btn btn-light btn-small" aria-expanded="${open}" aria-label="Details zu Einsatz ${esc(e.number ?? "ohne Nummer")}">${orDash(e.number)}</button></td>
       <td><div>${formatDate(e.started_at)}</div><div class="time">${weekdayShort(e.started_at)} ${formatTime(e.started_at)}${e.weekend_or_holiday ? " · WE/FT" : ""}</div></td>
       <td><span class="keyword ${categoryOf(e.keyword).toLowerCase()}" ${keywordName(e) ? `data-tip="${esc(keywordName(e))}"` : ""}>${esc(e.keyword)}${e.subcode ? "." + esc(e.subcode) : ""}</span></td>
       <td><div class="incident-title">${esc(e.description)}${todoReasons(e).length ? ` <span class="todo-mark" role="img" aria-label="Zu erledigen: ${esc(todoReasons(e).join(", "))}" data-tip="${esc(todoReasons(e).join("\n"))}">●</span>` : ""}</div><div class="incident-place">${withTenant ? `<span class="tenant-badge">${esc(tenantNames[e.tenant] || e.tenant)}</span>` : ""}${esc(e.place)}</div></td>
@@ -269,5 +280,99 @@ function renderIncidents() {
   $("#incidents-empty").innerHTML = list.length && (state.query || state.category !== "all" || state.warnOnly || state.todoOnly || Object.keys(state.filters).length || state.tenantFilter.size)
     ? `Keine Einsätze zu diesen Filtern. <button type="button" class="btn btn-link btn-small" data-clear-filters>Alle Filter aufheben</button>`
     : "Keine Einsätze gefunden.";
+  renderBulkActions();
   syncHash();
+}
+
+// ------------------------------------------------------------ Mehrere bzw. alle Einsätze löschen
+// Nur mit dem Recht „incidents.bulk_delete“ (Wehrführung, Wehrleitung, Superadmin in der Gesamtansicht der VG).
+// Endgültig, ohne „Rückgängig“: deshalb Rückfrage, beim Löschen aller Einsätze zusätzlich der Name als Bestätigung.
+function bulkCandidates() { return visibleIncidents().filter((e) => e.can_bulk_delete); }
+
+function renderBulkActions() {
+  const bar = $("#bulk-actions");
+  bar.hidden = !state.selecting;
+  if (bar.hidden) { bar.innerHTML = ""; return; }
+  const candidates = bulkCandidates(), count = state.selected.size;
+  const all = candidates.length > 0 && candidates.every((e) => state.selected.has(e.id));
+  bar.innerHTML = `<label class="toggle"><input type="checkbox" id="select-visible" ${all ? "checked" : ""} ${candidates.length ? "" : "disabled"}>
+      Alle ${candidates.length} Einsätze der Liste auswählen</label>
+    <span class="small muted" role="status">${plural(count, "Einsatz", "Einsätze")} ausgewählt</span>
+    <button type="button" class="btn btn-danger btn-small" data-bulk="delete-selected" ${count ? "" : "disabled"}>Ausgewählte löschen</button>
+    ${count ? `<button type="button" class="btn btn-link btn-small" data-bulk="clear">Auswahl aufheben</button>` : ""}
+    <span class="bulk-spacer"></span>
+    <button type="button" class="btn btn-outline btn-small" data-bulk="delete-all">Alle Einsätze löschen …</button>`;
+}
+
+function selectVisible(checked) {
+  for (const e of bulkCandidates()) state.selected[checked ? "add" : "delete"](e.id);
+}
+
+async function handleBulkAction(action) {
+  if (action === "clear") { state.selected.clear(); renderIncidents(); return; }
+  if (!await confirmLeaveEdit()) return;
+  try {
+    let result;
+    if (action === "delete-selected") {
+      const chosen = state.incidents.incidents.filter((e) => state.selected.has(e.id));
+      if (!chosen.length || !await askConfirm({
+        title: `${plural(chosen.length, "Einsatz", "Einsätze")} löschen?`,
+        text: "Die ausgewählten Einsätze werden mit Fahrzeugen und Anwesenheit endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+        confirm: `${plural(chosen.length, "Einsatz", "Einsätze")} löschen`, danger: true })) return;
+      result = await apiJson("/api/incidents/delete", "POST",
+        { incidents: chosen.map((e) => ({ id: e.id, revision: e.revision })) });
+    } else if (action === "delete-all") {
+      const answer = await askDeleteAll();
+      if (!answer) return;
+      result = await apiJson("/api/incidents/delete-all", "POST", answer);
+    } else return;
+    state.selected.clear();
+    state.selecting = false;
+    state.editing = null;
+    state.editSnapshot = null;
+    toast(`${plural(result.deleted, "Einsatz", "Einsätze")} gelöscht`);
+    await reloadData();
+  } catch (err) {
+    state.incidents = null;
+    await showView();
+    await reportError("Die Einsätze wurden nicht gelöscht.", err, "Die Liste wurde neu geladen.");
+  }
+}
+
+/** Rückfrage „Alle Einsätze löschen“: Jahr oder alle Jahre, Bestätigung mit dem Namen -> {year, confirm} oder null. */
+function askDeleteAll() {
+  const name = config.vg ? config.vg.name : config.tenant?.name || "";
+  const where = config.vg ? `aller Wehren von ${name}, in denen Sie Einsätze gesammelt löschen dürfen` : `von ${name}`;
+  return new Promise((resolve) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "dialog dialog-prompt";
+    dialog.setAttribute("role", "alertdialog");
+    dialog.setAttribute("aria-labelledby", "delete-all-title");
+    dialog.innerHTML = `<div class="dialog-body"><h3 id="delete-all-title">Alle Einsätze löschen</h3>
+      <p class="prompt-text">Löscht die Einsätze ${esc(where)} endgültig, mit Fahrzeugen und Anwesenheit. Das lässt sich nicht rückgängig machen. Personal, Übungsdienste und Einstellungen bleiben erhalten.</p>
+      <fieldset class="field"><legend>Welche Einsätze?</legend>
+        <label class="toggle"><input type="radio" name="delete-all-year" value="${state.year}" checked> nur ${state.year}</label>
+        <label class="toggle"><input type="radio" name="delete-all-year" value=""> alle Jahre${state.years.length ? ` (${state.years.join(", ")})` : ""}</label>
+      </fieldset>
+      <label class="field"><span>Zur Bestätigung „${esc(name)}“ eingeben</span><input type="text" id="delete-all-name" autocomplete="off"></label>
+      <div class="actions section-gap"><button type="button" class="btn btn-outline" data-answer="no">Abbrechen</button>
+        <button type="button" class="btn btn-danger" data-answer="yes" disabled>Endgültig löschen</button></div></div>`;
+    const input = $("#delete-all-name", dialog), confirmButton = $('[data-answer="yes"]', dialog);
+    const matches = () => input.value.trim().toLocaleLowerCase("de") === name.trim().toLocaleLowerCase("de");
+    input.addEventListener("input", () => { confirmButton.disabled = !matches(); });
+    let answer = null;
+    dialog.addEventListener("click", (e) => {
+      const button = e.target.closest("[data-answer]");
+      if (!button) return;
+      if (button.dataset.answer === "yes" && matches()) {
+        const year = $('[name="delete-all-year"]:checked', dialog).value;
+        answer = { year: year ? Number(year) : null, confirm: input.value.trim() };
+      }
+      dialog.close();
+    });
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(answer); });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+  });
 }

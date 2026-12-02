@@ -74,9 +74,12 @@
           </div>
           <div class="toolbar-right">
             <input type="search" id="search" class="search" aria-label="Einsätze durchsuchen" placeholder="Suchen: Nr., Ort, Stichwort, Name …" data-tip="Taste /">
+            <button type="button" class="btn btn-light" id="btn-select" aria-pressed="false" hidden
+                    data-tip="Einsätze zum gemeinsamen Löschen auswählen">Auswählen</button>
             <button type="button" class="btn btn-light" id="btn-export">Excel-Export</button>
           </div>
           <div class="active-filters" id="active-filters" hidden></div>
+          <div class="bulk-actions no-print" id="bulk-actions" hidden></div>
         </div>
         <div class="table-wrap">
           <table class="table" id="incident-table">

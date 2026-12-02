@@ -528,6 +528,14 @@ def _add_welcome_sent(con):
                 "(datetime('now', 'localtime')))")
 
 
+def _add_bulk_delete(con):
+    """Mehrere bzw. alle Einsätze auf einmal löschen: Wehrführer/in und Wehrleiter/in (die Stellvertretungen erben es)."""
+    from app import rbac
+    con.executemany("INSERT OR IGNORE INTO role_permission (role_id, permission) "
+                    "SELECT id, ? FROM role WHERE key = ? AND vg_id IS NULL",
+                    [(rbac.BULK_DELETE, key) for key in ("lead", "vg_lead")])
+
+
 # Neue Schemaänderungen nur hinten anfügen; PRAGMA user_version zählt die erledigten Schritte.
 TENANT_MIGRATIONS = [_create_legacy_schema, _rename_to_english, _add_tenant_tables, _add_bks_ids,
                      _add_pending_reports, _add_fleet_names, _add_incident_revision, _add_import_jobs,
@@ -539,7 +547,7 @@ CENTRAL_MIGRATIONS = [_create_central_schema, _add_dpa, _add_records, _add_notic
                       _add_vg_kind, _add_bks_roles, _vg_lead_people,
                       _bks_role_tiers, _add_login_codes, _add_training_roles,
                       _guard_membership_vg, _add_vg_subdomain, _add_agt_roles, _add_sign_roles, _drop_sign_permission,
-                      _add_welcome_sent]
+                      _add_welcome_sent, _add_bulk_delete]
 
 
 def migrate(con, steps=TENANT_MIGRATIONS):

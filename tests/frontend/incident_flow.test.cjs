@@ -29,10 +29,10 @@ function setup(overrides = {}) {
     document: { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} },
     askConfirm: async () => true, reportError: async () => {}, plural: (n, one, many) => `${n} ${n === 1 ? one : many}`,
     state: { view: "incidents", query: "", category: "all", warnOnly: false, todoOnly: false, filters: {},
-      incidentSort: { field: "started_at", descending: true }, tenantFilter: new Set(), expanded: new Set(),
+      incidentSort: { field: "started_at", descending: true }, tenantFilter: new Set(), expanded: new Set(), selecting: false, selected: new Set(),
       editing: null, editSnapshot: null, editNode: null, current: null,
       incidents: { year: 2025, incidents: [] } },
-    config: { default_limit: 10, second_limit: 15, categories: [], tenants: [], vg: null, keyword_catalog: [] },
+    config: { default_limit: 10, second_limit: 15, categories: [], tenants: [], vg: null, keyword_catalog: [], permissions: [] },
     $: (key) => { if (!elements.has(key)) elements.set(key, element()); return elements.get(key); },
     $$: () => [],
     keywordName: () => undefined, toast: (text, options) => toasts.push({ text, ...options }),
@@ -239,6 +239,35 @@ test("Einsatzliste maskiert Beschreibung, Ort, Fahrzeuge, Hinweise und Wehr", ()
   const html = ctx.elements.get("#incident-table tbody").innerHTML;
   assert.ok(html.includes("row"), "Zeile wurde gezeichnet");
   assertInert(html);
+});
+
+test("Auswahl zum Löschen: Kästchen nur im Auswahlmodus und nur mit Recht, Angaben maskiert", () => {
+  const ctx = setup({ weekdayShort: () => "", editForm: () => "" });
+  const e = { ...hostileIncident(), can_bulk_delete: true };
+  const other = { ...hostileIncident(), id: "wehr-a1:2", can_bulk_delete: false };
+  run(ctx, `state.incidents.incidents = ${JSON.stringify([e, other])}; state.selecting = true; state.listLimit = 50;
+    state.selected.add(${JSON.stringify(e.id)}); state.selected.add("verschwunden:9");`);
+  vm.runInContext(read("incident_list.js").slice(read("incident_list.js").indexOf("function renderIncidents")), ctx.context);
+  run(ctx, "renderIncidents()");
+  const html = ctx.elements.get("#incident-table tbody").innerHTML;
+  assert.equal((html.match(/data-select=/g) || []).length, 1, "nur der Einsatz mit Recht bekommt ein Kästchen");
+  assert.ok(html.includes("checked"));
+  assertInert(html);
+  assert.equal(run(ctx, "JSON.stringify([...state.selected])"), JSON.stringify([e.id]), "Auswahl ohne Einsätze, die es nicht mehr gibt");
+  assert.ok(ctx.elements.get("#bulk-actions").innerHTML.includes("1 Einsatz ausgewählt"));
+});
+
+test("Ausgewählte löschen sendet Ids mit Revision und leert die Auswahl", async () => {
+  const sent = [];
+  const ctx = setup({ confirmLeaveEdit: async () => true, reloadData: async () => {},
+    apiJson: async (url, method, body) => { sent.push({ url, method, body }); return { deleted: 1 }; } });
+  run(ctx, `state.incidents.incidents = [{ id: "wehr-a1:1", revision: 4 }, { id: "wehr-a1:2", revision: 0 }];
+    state.selecting = true; state.selected.add("wehr-a1:1");`);
+  await run(ctx, `handleBulkAction("delete-selected")`);
+  assert.equal(JSON.stringify(sent), JSON.stringify([{ url: "/api/incidents/delete", method: "POST", body: { incidents: [{ id: "wehr-a1:1", revision: 4 }] } }]));
+  assert.equal(run(ctx, "state.selected.size"), 0);
+  assert.equal(run(ctx, "state.selecting"), false);
+  assert.equal(ctx.toasts.at(-1).text, "1 Einsatz gelöscht");
 });
 
 test("Zeitstrahl: Balken, Zeitgrenze und maskierte Namen; ohne Zeiten bleibt die Tabelle", () => {

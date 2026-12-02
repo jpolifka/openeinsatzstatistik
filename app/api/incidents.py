@@ -4,11 +4,11 @@
 from typing import List, Optional
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, ConfigDict, Field, create_model
 
 from app import store, tenancy
 from app.incident_schema import OPTIONAL_COUNTS
-from app.rbac import DELETE, INCIDENTS, PEOPLE, PEOPLE_EDIT, WRITE
+from app.rbac import BULK_DELETE, DELETE, INCIDENTS, PEOPLE, PEOPLE_EDIT, WRITE
 from app.timeutil import year_of
 
 from fastapi import APIRouter
@@ -142,3 +142,84 @@ def api_delete_incident(key: str, revision: Optional[int] = None, a: tenancy.Acc
     return {"ok": True}
 
 
+# ---------------------------------------------------------------- Mehrere bzw. alle Einsätze löschen
+MAX_BULK = 5000           # Einsätze je Anfrage
+
+
+class BulkItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(max_length=200)
+    revision: int
+
+
+class BulkDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    incidents: List[BulkItem] = Field(min_length=1, max_length=MAX_BULK)
+
+
+class DeleteAll(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    year: Optional[int] = None          # nur dieses Jahr, sonst alle Jahre
+    confirm: str = Field(max_length=200)   # Name der Wehr bzw. der VG als Bestätigung
+
+
+def _renumber(con, tenant, years):
+    if tenant.config.numbering == "by_date":
+        for year in years - {None}:
+            store.renumber(con, year)
+
+
+@router.post("/api/incidents/delete")
+def api_delete_incidents(request: BulkDelete, a: tenancy.Access = Depends(access)):
+    """Ausgewählte Einsätze löschen (auch über mehrere Wehren der Gesamtansicht). Erst werden Rechte, Bestand und
+    Revisionen aller Einsätze geprüft; gelöscht wird nur, wenn alles passt (je Wehr in einer Transaktion)."""
+    by_tenant = {}
+    for item in request.incidents:
+        slug, incident_id = parse_incident_key(item.id)
+        by_tenant.setdefault(slug, {})[incident_id] = item.revision
+    tenants = {slug: a.tenant(slug, BULK_DELETE) for slug in by_tenant}
+    for slug, wanted in by_tenant.items():
+        with tenants[slug].connection() as con:
+            current = {r["id"]: r["revision"] for r in con.execute(
+                f"SELECT id, revision FROM incident WHERE id IN ({', '.join('?' * len(wanted))})", list(wanted))}
+        if len(current) != len(wanted):
+            raise HTTPException(404, "Mindestens ein Einsatz wurde nicht gefunden. Bitte neu laden.")
+        if current != wanted:
+            raise HTTPException(409, "Mindestens ein Einsatz wurde inzwischen geändert. Bitte neu laden und erneut prüfen.")
+    deleted = 0
+    for slug, wanted in by_tenant.items():
+        tenant = tenants[slug]
+        with tenant.connection() as con:
+            years = {r[0] for r in con.execute(
+                f"SELECT DISTINCT year FROM incident WHERE id IN ({', '.join('?' * len(wanted))})", list(wanted))}
+            for incident_id, revision in wanted.items():
+                try:
+                    store.delete_incident(con, incident_id, revision=revision)
+                except store.StaleIncident as error:
+                    raise HTTPException(409, str(error))
+            _renumber(con, tenant, years)
+        deleted += len(wanted)
+        log.info("%d Einsätze in %s gelöscht von %s", len(wanted), clean(slug), clean(a.email or "lokal"))
+    return {"deleted": deleted}
+
+
+def _selection_name(a):
+    return a.vgs.get(a.vg, "") if a.vg else a.selected.name if a.selected else ""
+
+
+@router.post("/api/incidents/delete-all")
+def api_delete_all_incidents(request: DeleteAll, a: tenancy.Access = Depends(access)):
+    """Alle Einsätze der Auswahl löschen (eine Wehr bzw. die Wehren der Gesamtansicht, in denen der Benutzer das Recht
+    hat), wahlweise nur eines Jahres. Bestätigt wird mit dem Namen der Wehr bzw. der VG."""
+    tenants = a.selection_with(BULK_DELETE)
+    name = _selection_name(a)
+    if not name or request.confirm.strip().casefold() != name.strip().casefold():
+        raise HTTPException(422, "Zur Bestätigung bitte den Namen genau so eingeben, wie er angezeigt wird.")
+    where, params = ("WHERE year = ?", [request.year]) if request.year is not None else ("", [])
+    deleted = {}
+    for tenant in tenants:
+        with tenant.connection() as con:
+            deleted[tenant.slug] = con.execute(f"DELETE FROM incident {where}", params).rowcount
+        log.info("Alle Einsätze%s in %s gelöscht (%d) von %s", f" {request.year}" if request.year else "",
+                 clean(tenant.slug), deleted[tenant.slug], clean(a.email or "lokal"))
+    return {"deleted": sum(deleted.values()), "tenants": deleted}

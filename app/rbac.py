@@ -33,6 +33,7 @@ EXPORT = "incidents.export"
 IMPORT = "reports.import"
 WRITE = "incidents.edit"
 DELETE = "incidents.delete"
+BULK_DELETE = "incidents.bulk_delete"   # mehrere bzw. alle Einsätze auf einmal löschen (Führung)
 PEOPLE = "people.view"
 PEOPLE_EDIT = "people.edit"
 TRAININGS = "trainings.view"
@@ -78,6 +79,7 @@ PERMISSIONS = {p.key: p for p in (
     Permission(IMPORT, "Einsätze", "Berichte einlesen", BOTH, (INCIDENTS,)),
     Permission(WRITE, "Einsätze", "Einsätze bearbeiten", BOTH, (INCIDENTS,)),
     Permission(DELETE, "Einsätze", "Einsätze löschen", BOTH, (WRITE,)),
+    Permission(BULK_DELETE, "Einsätze", "Mehrere oder alle Einsätze auf einmal löschen", BOTH, (DELETE,)),
     Permission(PEOPLE, "Personen", "Anwesenheit und Personal sehen", BOTH, (INCIDENTS,)),
     Permission(PEOPLE_EDIT, "Personen", "Anwesenheit bearbeiten", BOTH, (PEOPLE, WRITE)),
     Permission(TRAININGS, "Übungen", "Übungsdienste und Teilnahmen sehen", BOTH),
