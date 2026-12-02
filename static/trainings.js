@@ -193,6 +193,19 @@ function csaStatusHtml(csa) {
     <ul>${csa.map(chip).join("")}</ul></div>`;
 }
 
+/** Kennzahlen der Übungen wie die Kacheln der Einsätze (Einsatzgeschehen): je Woche, Ø Dauer, Übungs- und Personalstunden. */
+function trainingKpisHtml(s) {
+  const kpi = (title, value, sub) =>
+    `<div class="kpi"><span class="kpi-title">${title}</span><span class="kpi-value">${value}</span><span class="kpi-sub">${sub}</span></div>`;
+  return `<div class="kpis kpis-4 training-kpis">
+    ${kpi("Übungen / Woche", num(s.per_week, 2), state.year === new Date().getFullYear() ? "bis zur aktuellen KW" : "im ganzen Jahr")}
+    ${kpi("Ø Übungsdauer", formatDuration(s.duration_avg_min), "Beginn bis Ende")}
+    ${kpi("Übungsstunden", formatHours(s.minutes), "Summe aller Übungen")}
+    ${kpi("Personalstunden", s.count ? `${num(s.staff_minutes / 60, 0)}<small>h</small>` : "–",
+      s.count ? `Ø ${num(s.attendees_avg, 1)} Personen je Übung` : "keine Übung erfasst")}
+  </div>`;
+}
+
 function renderTrainingMembers() {
   if (!trainingState.data) { loadTrainings().then(() => state.view === "training_members" && renderTrainingMembers()); return; }
   const data = trainingState.data, s = data.summary;
@@ -209,7 +222,7 @@ function renderTrainingMembers() {
       <td class="right hide-mobile">${percent(m.rate)}</td><td class="right hide-mobile">${num(m.hours)}</td>
       <td class="right hide-mobile">${formatDate(m.last)}</td>${trainingChevron()}</tr>
     ${open(trainingState.openPeople, m.id) ? `<tr class="detail"><td colspan="${TRAINING_COLUMNS.length + 2}">${personTrainingsHtml(m)}</td></tr>` : ""}`;
-  $("#view-training_members").innerHTML = `${csaStatusHtml(data.csa || [])}
+  $("#view-training_members").innerHTML = `${trainingKpisHtml(s)}${csaStatusHtml(data.csa || [])}
     <div class="card list-card members-table">
       <div class="toolbar"><div><h3>Übungsteilnahme ${state.year}</h3>
         <p class="muted small">${plural(people.length, "Person", "Personen")} · ${plural(s.count, "Übung", "Übungen")} · ${formatHours(s.minutes)} Übungszeit · Stunden = Dauer der Übung je Teilnahme · Nicht Teil der Einsatzstatistik</p></div></div>
