@@ -7,6 +7,13 @@
 const CHANGELOG = [
   {
     date: "2026-12-02",
+    version: "2026-12-02.2",
+    items: [
+      "<b>Kennzahlen der Übungen:</b> Unter Personal → Übungen stehen jetzt wie bei den Einsätzen vier Kacheln: Übungen je Woche, durchschnittliche Übungsdauer, Übungsstunden und Personalstunden (Dauer × Teilnehmer).",
+    ],
+  },
+  {
+    date: "2026-12-02",
     items: [
       "<b>Mehrere Einsätze auf einmal löschen:</b> Wehrführung und Wehrleitung (samt Stellvertretung) finden über der Einsatzliste den Knopf <b>Auswählen</b>. Damit lassen sich mehrere Einsätze ankreuzen und gemeinsam löschen – oder mit „Alle Einsätze löschen …“ alle Einsätze eines Jahres bzw. aller Jahre. Zur Sicherheit wird dafür der Name der Wehr abgefragt; ein Rückgängig gibt es hier nicht.",
     ],

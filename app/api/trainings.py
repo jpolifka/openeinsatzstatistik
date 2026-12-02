@@ -57,7 +57,7 @@ def api_trainings(year: Optional[int] = None, a: tenancy.Access = Depends(access
         years = trainings.years(con)
         year = year or years[0]
         rows = trainings.load(con, year=year, with_checkin=tenant.can(TRAININGS_EDIT))
-        return {"year": year, "years": years, "trainings": rows, "summary": trainings.summary(rows),
+        return {"year": year, "years": years, "trainings": rows, "summary": trainings.summary(rows, year),
                 "members": trainings.directory(con), "csa": trainings.csa_status(con, year)}
 
 

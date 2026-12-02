@@ -311,8 +311,9 @@ def years(con):
                   reverse=True)
 
 
-def summary(trainings):
-    """Teilnahmen je Person im Jahr: Anzahl, Stunden, Beteiligung (Anteil der Übungen) und letzte Teilnahme."""
+def summary(trainings, year=None, today=None):
+    """Kennzahlen des Jahres (wie die Kacheln der Einsätze: je Woche, Ø Dauer, Übungs- und Personalstunden) und
+    Teilnahmen je Person: Anzahl, Stunden, Beteiligung (Anteil der Übungen) und letzte Teilnahme."""
     people = {}
     for t in trainings:
         for p in t["participants"]:
@@ -321,8 +322,16 @@ def summary(trainings):
             row["trainings"] += 1
             row["minutes"] += t["duration_min"]
             row["last"] = max(row["last"] or "", t["started_at"])
-    total = len(trainings)
-    return {"count": total, "minutes": sum(t["duration_min"] for t in trainings),
+    total, minutes = len(trainings), sum(t["duration_min"] for t in trainings)
+    attendances = sum(len(t["participants"]) for t in trainings)
+    # je Woche wie bei den Einsätzen: laufendes Jahr bis zur aktuellen KW, sonst ganzes Jahr
+    today = today or dt.date.today()
+    weeks = (today.isocalendar()[1] if year == today.year else dt.date(year, 12, 28).isocalendar()[1]) if year else None
+    return {"count": total, "minutes": minutes,
+            "per_week": round(total / weeks, 2) if weeks else None,
+            "duration_avg_min": round(minutes / total, 1) if total else None,
+            "staff_minutes": sum(t["duration_min"] * len(t["participants"]) for t in trainings),
+            "attendees_avg": round(attendances / total, 1) if total else None,
             "members": sorted(({**r, "hours": round(r["minutes"] / 60, 1),
                                 "rate": r["trainings"] / total if total else 0} for r in people.values()),
                               key=lambda r: (-r["trainings"], r["name"]))}

@@ -479,6 +479,11 @@ const HELP_SECTIONS = [
         short: "Wehrmitglieder melden sich per QR-Code ohne Benutzerkonto zur Übung des Tages an.",
         text: "Unter Einsätze → Übungen zeigt „QR-Code zur Anmeldung“ einen Code zum Ausdrucken und Aushängen. Wer ihn scannt, gibt das Anmeldewort der Übung sowie Vor- und Nachnamen ein. Das Wort legt die Übungsleitung beim Erfassen der Übung selbst fest (Feld „Anmeldewort“, vorbelegt mit dem der letzten Übung; leer lassen für einen Vorschlag) und nennt es vor Ort. Es gilt von einem Tag vor Beginn bis einen Tag nach Ende; zur gleichen Zeit darf es nur eine Übung haben. In der aufgeklappten Übung lässt es sich neu vorschlagen. Es entsteht nie eine Übung durch die Anmeldung. Die Eingaben warten als „Wartende Anmeldungen“ in der aufgeklappten Übung; erst „Übernehmen“ legt die Person bei Bedarf im Personenstamm an und trägt die Teilnahme ein, „Ablehnen“ verwirft sie. Nach 30 falschen Anmeldeworten an einem Tag ist die Anmeldung der Wehr bis zum nächsten Tag gesperrt. Der Code verfällt nicht; „Neuen Code erzeugen“ macht ausgehängte Codes ungültig. Dafür ist das Recht „Übungen erfassen und ändern“ nötig.",
       },
+      training_kpis: {
+        title: "Kennzahlen der Übungen",
+        short: "Übungen je Woche, Ø Übungsdauer, Übungs- und Personalstunden des Jahres.",
+        text: "Die Kacheln unter Personal → Übungen fassen das ausgewählte Jahr zusammen, wie die Kacheln der Einsätze: <b>Übungen / Woche</b> (im laufenden Jahr bis zur aktuellen Kalenderwoche, sonst im ganzen Jahr), <b>Ø Übungsdauer</b> (Beginn bis Ende), <b>Übungsstunden</b> (Summe der Dauer aller Übungen) und <b>Personalstunden</b> (Dauer × Teilnehmer, summiert über alle Übungen). Die Zahlen gehören nicht zur Einsatzstatistik.",
+      },
       training_csa: {
         title: "CSA-Belastungsübung",
         short: "Jährliche Übung für CSA-Träger/innen; offen sind die ohne Teilnahme im Jahr.",

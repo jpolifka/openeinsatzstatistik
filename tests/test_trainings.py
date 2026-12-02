@@ -78,6 +78,9 @@ def test_summary_and_reactivation(client):
     assert data["members"][0]["active"] is False and data["summary"]["count"] == 1
     person = data["summary"]["members"][0]
     assert person["trainings"] == 1 and person["hours"] == 2.5 and person["rate"] == 1
+    summary = data["summary"]
+    assert summary["per_week"] == round(1 / 52, 2) and summary["duration_avg_min"] == 150
+    assert summary["staff_minutes"] == 150 and summary["attendees_avg"] == 1
     # eine ausgeschiedene Person wird bei erneuter Eingabe wieder aktiv
     client.post("/api/trainings", json={**BODY, "new_members": [{"last_name": "Muster", "first_name": "Max"}]})
     assert client.get("/api/trainings").json()["members"][0]["active"] is True
@@ -218,3 +221,15 @@ def test_people_lists_are_sorted_by_last_name(client):
     expected = ["Beispiel, Anton", "Beispiel, Zoe", "Muster, Max", "Österle, Karl", "Zander, Anna"]
     assert [p["name"] for p in _people(client)] == expected
     assert [m["name"] for m in client.get("/api/trainings?year=2025").json()["members"]] == expected
+
+
+def test_summary_kpis_current_year_and_empty():
+    """Übungen / Woche bis zur aktuellen KW; ohne Übungen keine Durchschnitte."""
+    import datetime as dt
+    from app import trainings
+    rows = [{"duration_min": 60, "started_at": "2026-01-05T19:00", "participants": [{"id": 1, "name": "A"}, {"id": 2, "name": "B"}]},
+            {"duration_min": 120, "started_at": "2026-01-08T19:00", "participants": []}]
+    s = trainings.summary(rows, 2026, today=dt.date(2026, 1, 7))
+    assert s["per_week"] == 1 and s["duration_avg_min"] == 90 and s["staff_minutes"] == 120 and s["attendees_avg"] == 1
+    empty = trainings.summary([])
+    assert empty["per_week"] is None and empty["duration_avg_min"] is None and empty["staff_minutes"] == 0
