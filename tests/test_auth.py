@@ -288,3 +288,31 @@ def test_long_filename_is_shortened_keeping_extension():
     from app.api.common import safe_filename
     name = safe_filename("ä" * 300 + ".pdf")
     assert name.endswith(".pdf") and len(name.encode()) <= 120
+
+
+# ---------------------------------------------------------------- festes Demo-Login
+def _demo(monkeypatch):
+    monkeypatch.setattr(auth, "DEMO_LOGIN_EMAIL", "demo@demo.invalid")
+    monkeypatch.setattr(tenancy, "ADMIN_EMAILS", tenancy.ADMIN_EMAILS | {"demo@demo.invalid"})
+
+
+def test_demo_pin_logs_in_only_on_demo_host(client, monkeypatch):
+    _demo(monkeypatch)
+    assert "/auth/demo" in client.get("/login", headers={"host": "demo.example.org"}).text
+    assert "/auth/demo" not in client.get("/login", headers={"host": "einsatz.example.org"}).text
+    # andere Domain: kein Login, auch nicht mit richtiger PIN
+    other = client.post("/auth/demo", data={"pin": auth.DEMO_PIN}, headers={"host": "einsatz.example.org"},
+                        follow_redirects=False)
+    assert other.status_code == 200 and auth.COOKIE not in other.cookies
+    wrong = client.post("/auth/demo", data={"pin": "00000000"}, headers={"host": "demo.example.org"},
+                        follow_redirects=False)
+    assert "PIN falsch" in wrong.text and auth.COOKIE not in wrong.cookies
+    ok = client.post("/auth/demo", data={"pin": "12345678"}, headers={"host": "demo.example.org:8443"},
+                     follow_redirects=False)
+    assert ok.status_code == 303 and auth.COOKIE in ok.cookies
+
+
+def test_demo_pin_off_without_demo_email(client):
+    response = client.post("/auth/demo", data={"pin": auth.DEMO_PIN}, headers={"host": "demo.example.org"},
+                           follow_redirects=False)
+    assert response.status_code == 200 and auth.COOKIE not in response.cookies

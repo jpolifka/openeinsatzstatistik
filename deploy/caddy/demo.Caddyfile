@@ -1,0 +1,10 @@
+# Beispiel für den Caddy im anderen Projekt: Demo unter demo.example.org.
+# Ist Cloudflare (oder ein anderer Dienst) davor und terminiert TLS, kommt die Anfrage per HTTP an Caddy – dann muss der
+# Block mit http:// beginnen (wie die übrigen Blöcke), sonst fängt ihn ein Wildcard-Block wie http://*.example.org ab
+# und die Anfrage landet in der Hauptinstanz statt in der Demo.
+# Der Caddy muss im Netz der Demo hängen (<Projektname>_default, hier openeinsatzstatistik-demo-online_default);
+# Upstream ist der Containername aus docker-compose.demo-online.yml mit dem Container-Port 8112.
+# Das feste Demo-Login greift nur, wenn der Host-Header mit „demo.“ beginnt; Caddy reicht ihn unverändert durch.
+http://demo.example.org {
+	reverse_proxy openeinsatzstatistik-demo:8112
+}

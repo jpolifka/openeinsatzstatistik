@@ -447,7 +447,8 @@ def test_every_sql_on_agt_tables_is_bound_to_a_member():
         if "agt_" in text and "agt_audit" not in text:
             assert "member_id" in text, text
     # Außerhalb des Moduls darf kein anderer Code agt_entry/agt_medical/agt_reminder lesen (außer Personalstamm, Erinnerung)
-    allowed = {"atemschutz.py", "db.py", "agt_reminders.py"}
+    # demo_data.py: schreibt nur erfundene Demo-Daten (nie im Betrieb); über Own.create entstünden Hunderte Protokollzeilen
+        allowed = {"atemschutz.py", "db.py", "agt_reminders.py", "demo_data.py"}
     for path in root.rglob("*.py"):
         if path.name in allowed or path.name == "people.py":
             continue

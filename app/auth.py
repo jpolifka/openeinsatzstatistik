@@ -40,6 +40,12 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "")
 # Ohne Anmeldung ist jeder Zugriff Superadmin: nur auf ausdrückliche Anweisung (lokale Entwicklung)
 AUTH_DISABLED = os.environ.get("AUTH_DISABLED", "").strip().lower() in ("1", "true", "yes", "ja")
 
+# Festes Demo-Login: nur auf einer eigenen Demo-Instanz (nie im Betrieb) und nur, wenn die aufgerufene Domain mit
+# „demo.“ beginnt. Das Konto muss in ADMIN_EMAILS stehen; ohne DEMO_LOGIN_EMAIL gibt es das Login nicht.
+DEMO_LOGIN_EMAIL = os.environ.get("DEMO_LOGIN_EMAIL", "").strip().lower()
+DEMO_PIN = "12345678"
+DEMO_HOST_PREFIX = "demo."
+
 # Adresse, an die der Dienst gebunden ist (docker-compose reicht APP_BIND durch, das Image setzt 0.0.0.0);
 # nicht gesetzt = lokaler Start von uvicorn
 APP_BIND = os.environ.get("APP_BIND", "").strip().strip("[]")
@@ -102,7 +108,9 @@ def check_config():
         raise RuntimeError("ADMIN_EMAILS ist gesetzt, BASE_URL fehlt (siehe README)")
     if not enabled() and BASE_URL and not _is_local():
         raise RuntimeError("Für eine nicht lokale BASE_URL muss ADMIN_EMAILS gesetzt sein.")
-    if enabled() and not mail.enabled() and not _is_local():
+    if DEMO_LOGIN_EMAIL and not tenancy.is_allowed(DEMO_LOGIN_EMAIL):
+        raise RuntimeError("DEMO_LOGIN_EMAIL muss in ADMIN_EMAILS stehen (siehe docker-compose.demo-online.yml)")
+    if enabled() and not mail.enabled() and not _is_local() and not DEMO_LOGIN_EMAIL:
         # Sonst stünde der Anmeldelink im Log und jeder mit Log-Zugriff könnte sich als beliebiger Benutzer anmelden
         raise RuntimeError("Anmeldung ohne Mailversand (SMTP_HOST) gibt es nur mit lokaler BASE_URL (siehe README)")
     if os.environ.get("RESEND_API_KEY"):
@@ -378,6 +386,17 @@ def send_link(email, host=None):
             _last_mail.pop(email, None)
 
 
+# ---------------------------------------------------------------- Demo-Login
+def demo_login_allowed(request: Request):
+    """Festes Demo-Login gilt nur mit DEMO_LOGIN_EMAIL und wenn der aufgerufene Host mit „demo.“ beginnt
+    (der Reverse Proxy reicht den Host-Header unverändert durch)."""
+    if not (DEMO_LOGIN_EMAIL and enabled()):
+        return False
+    host = request.headers.get("host", "").strip().lower()
+    host = host.rsplit(":", 1)[0] if ":" in host and not host.endswith("]") else host
+    return host.startswith(DEMO_HOST_PREFIX)
+
+
 # ---------------------------------------------------------------- Seiten
 def _page(content, status_code=200):
     return HTMLResponse(f"""<!doctype html>
@@ -391,6 +410,14 @@ def _page(content, status_code=200):
 </div></header>
 <main class="page"><div class="card login-card">{content}</div></main>
 <footer class="footer"><a class="footer-link" href="/impressum">Impressum</a><span aria-hidden="true">·</span><a class="footer-link" href="/datenschutz">Datenschutz</a><span aria-hidden="true">·</span><a class="footer-link" href="/barrierefreiheit">Barrierefreiheit</a></footer></body></html>""", status_code)
+
+
+def _demo_form(note=""):
+    return _page(f"""{note}<p>Demo mit erfundenen Daten. PIN: <b>{DEMO_PIN}</b></p>
+<form method="post" action="/auth/demo" class="login-form">
+<label class="field"><span>PIN</span><input type="password" name="pin" required autofocus autocomplete="off" \
+inputmode="numeric" maxlength="{len(DEMO_PIN)}"></label>
+<button type="submit" class="btn btn-primary">Demo öffnen</button></form>""")
 
 
 def _login_form(note=""):
@@ -415,7 +442,7 @@ autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]*" maxlength="{C
 def login_page(request: Request):
     if current_user(request):
         return RedirectResponse("/", 303)
-    return _login_form()
+    return _demo_form() if demo_login_allowed(request) else _login_form()
 
 
 @router.post("/login")
@@ -462,6 +489,15 @@ def _start_session(request, email):
     response.set_cookie(COOKIE, create_session(email, request.headers.get("user-agent", "")), max_age=SESSION_TTL, httponly=True,
                         samesite="lax", secure=BASE_URL.startswith("https://"))
     return response
+
+
+@router.post("/auth/demo")
+def demo_login(request: Request, pin: str = Form("")):
+    if not demo_login_allowed(request):
+        return _login_form()
+    if not hmac.compare_digest(pin.strip().encode(), DEMO_PIN.encode()):
+        return _demo_form('<p class="message message-error">PIN falsch.</p>')
+    return _start_session(request, DEMO_LOGIN_EMAIL)
 
 
 @router.post("/logout")
