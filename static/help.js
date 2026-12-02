@@ -511,6 +511,11 @@ const HELP_SECTIONS = [
         short: "Nach dem Löschen bleibt ein Einsatz einige Sekunden wiederherstellbar.",
         text: "Ein gelöschter Einsatz verschwindet sofort aus der Liste; endgültig gelöscht wird er erst nach einigen Sekunden. Bis dahin holt <b>Rückgängig</b> in der Meldung unten (oder <kbd>Strg</kbd>+<kbd>Z</kbd>) ihn zurück. Wer die Seite vorher schließt, löscht sofort. Ungespeicherte Änderungen an einem Einsatz gehen nicht verloren: Beim Wechsel von Reiter, Jahr oder Wehr und beim Schließen fragt die App nach.",
       },
+      bulk_delete: {
+        title: "Mehrere oder alle Einsätze löschen",
+        short: "Mit „Auswählen“ mehrere Einsätze auf einmal löschen oder alle Einsätze eines Jahres bzw. aller Jahre.",
+        text: "Wer Einsätze gesammelt löschen darf (Wehrführung, Wehrleitung und ihre Stellvertretungen), sieht über der Liste den Knopf <b>Auswählen</b>. Danach erscheinen Kästchen an den Einsätzen; „Alle … Einsätze der Liste auswählen“ nimmt alle Einsätze, die Filter und Suche gerade zeigen. <b>Ausgewählte löschen</b> entfernt sie nach einer Rückfrage. <b>Alle Einsätze löschen …</b> löscht wahlweise alle Einsätze des gewählten Jahres oder aller Jahre; zur Bestätigung wird der Name der Wehr eingegeben, in der Gesamtansicht der Name der Verbandsgemeinde (dann für alle ihre Wehren). Anders als beim einzelnen Löschen gibt es <b>kein Rückgängig</b>. Personal, Übungsdienste und Einstellungen bleiben erhalten; Berichte lassen sich danach neu einlesen.",
+      },
       drop_files: {
         title: "Berichte aufs Fenster ziehen",
         short: "PDF- oder Excel-Berichte einfach ins Browserfenster ziehen.",
@@ -659,6 +664,11 @@ const HELP_SECTIONS = [
         title: "Einsätze löschen",
         short: "Einen Einsatz endgültig entfernen.",
         text: "Einen Einsatz endgültig entfernen.",
+      },
+      perm_incidents_bulk_delete: {
+        title: "Mehrere oder alle Einsätze auf einmal löschen",
+        short: "Ausgewählte Einsätze oder alle Einsätze (eines Jahres) in einem Schritt löschen.",
+        text: "Ausgewählte Einsätze oder alle Einsätze eines Jahres bzw. aller Jahre in einem Schritt endgültig löschen, ohne Rückgängig. Standardmäßig bei Wehrführer/in, Wehrleiter/in und ihren Stellvertretungen. In einer Rolle der VG gilt es für alle Wehren der VG.",
       },
       perm_people_view: {
         title: "Anwesenheit und Personal sehen",

@@ -35,6 +35,7 @@ const state = {
   editDraft: null, editNode: null, memberOptions: [], scrollTo: null,
   upload: { token: null, reports: [], errors: [], notes: [] }, dataChanged: false,
   tenantFilter: new Set(),                    // Gesamtansicht: ausgewählte Wehren (leer = alle)
+  selecting: false, selected: new Set(),      // Auswahl zum gemeinsamen Löschen (Recht incidents.bulk_delete)
 };
 
 // ------------------------------------------------------------ Hilfsfunktionen
@@ -506,6 +507,8 @@ $("#view-incidents").addEventListener("click", (e) => {
   }
   if (e.target.closest("[data-clear-filters]")) { clearListFilters(); renderIncidents(); return; }
   if (e.target.closest("[data-list-more]")) { state.listLimit += LIST_PAGE; renderIncidents(); return; }
+  const bulk = e.target.closest("[data-bulk]");
+  if (bulk) { handleBulkAction(bulk.dataset.bulk); return; }
   const th = e.target.closest("[data-sort-incidents]");
   if (th) {
     const field = th.dataset.sortIncidents, { incidentSort: sort } = state;
@@ -516,9 +519,20 @@ $("#view-incidents").addEventListener("click", (e) => {
   }
 });
 $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderIncidents(); });
+$("#btn-select").addEventListener("click", () => {
+  state.selecting = !state.selecting;
+  if (!state.selecting) state.selected.clear();
+  renderIncidents();
+});
+$("#view-incidents").addEventListener("change", (e) => {
+  const box = e.target.closest("[data-select]");
+  if (box) { state.selected[box.checked ? "add" : "delete"](box.dataset.select); renderBulkActions(); return; }
+  if (e.target.id === "select-visible") { selectVisible(e.target.checked); renderIncidents(); }
+});
 $("#btn-export").addEventListener("click", () => { location.href = `/api/export?year=${state.year}`; });
 
 $("#incident-table tbody").addEventListener("click", async (e) => {
+  if (e.target.closest(".select-box")) return;          // Auswahl-Kästchen klappt die Zeile nicht auf
   const chip = e.target.closest("[data-leader]");
   if (chip) { pickLeader(chip); return; }
   const vehicleView = e.target.closest("[data-vehicle-view]");
