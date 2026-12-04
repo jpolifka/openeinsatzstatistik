@@ -31,7 +31,7 @@ log = logging.getLogger("openeinsatzstatistik")
 router = APIRouter()
 access = auth.access
 
-TEMPLATE_VERSION = 6          # 2: Mailversand über das eigene Postfach statt Resend; 3: persönliche Atemschutz-Dokumentation (G26.3); 4: protokollierte Einsicht der Administration; 5: Abzeichnen einzelner Atemschutz-Einträge durch die Wehrführung; 6: Wehrführung sieht alle Atemschutz-Einträge (ohne Notizen) und G26.3 und hält sie nach
+TEMPLATE_VERSION = 7          # 2: Mailversand über das eigene Postfach statt Resend; 3: persönliche Atemschutz-Dokumentation (G26.3); 4: protokollierte Einsicht der Administration; 5: Abzeichnen einzelner Atemschutz-Einträge durch die Wehrführung; 6: Wehrführung sieht alle Atemschutz-Einträge (ohne Notizen) und G26.3 und hält sie nach; 7: Atemschutzpass, Erfassen durch die Wehrführung, G26.3-Bescheinigung als PDF mit Bestätigung
 TEMPLATES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
 STATUSES = {
     "pending": "AVV ausstehend",

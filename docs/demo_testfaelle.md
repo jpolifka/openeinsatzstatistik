@@ -7,7 +7,9 @@ Die Zeitpunkte der Fälle im laufenden Jahr hängen vom Starttag der Demo ab (`r
 
 Zusätzlich gibt es rund 400 Zufallseinsätze in zwei Jahren (Wehr Musterstadt und Nebenhausen), zwei Unwettertage, Übungsdienste
 (inkl. CSA-Belastungsübung, Lehrgang und einer Übung mit Anmeldewort „Löschzug“ und wartenden QR-Anmeldungen), persönliche
-Atemschutz-Einträge mit G26.3, Erinnerung und Abzeichnungen (Demo-Konto = Person „Sample, Paul“, Rolle Wehrführung in Musterstadt),
+Atemschutz-Einträge (Einsatz, Übung unter Einsatzbedingungen mit offenen Pflichtübungen, Übung, Strecke) samt Atemschutzpass, ein
+Formblatt-Eintrag der Wehrführung (`erfasst von`), G26.3 mit PDF (bestätigt, wartend, Altbestand ohne PDF), Erinnerung und
+Abzeichnungen (Demo-Konto = Person „Sample, Paul“, Rolle Wehrführung in Musterstadt),
 Stammdatensätze, Prüfprotokoll mit Befunden, Hinweise und einen weitergegebenen Bericht.
 
 | Kennung | Was der Einsatz zeigt |
