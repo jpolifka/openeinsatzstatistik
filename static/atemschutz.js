@@ -67,7 +67,7 @@ function agtValidity(iso) {
 function emptyAgtDraft(kind = "strecke") {
   return { id: null, revision: null, kind, date: agtToday(), time: "19:00", duration: "", place: "", keyword: "",
     startBar: "", endBar: "", external: false, organisation: "", notes: "", source: null, locked: false,
-    device: "", reference: "", responsible: "", lead: null };
+    device: "", reference: "", lead: null };
 }
 
 function agtDraftFrom(e) {
@@ -75,18 +75,18 @@ function agtDraftFrom(e) {
     duration: String(e.duration_min), place: e.place || "", keyword: e.keyword || "", startBar: e.start_bar ?? "",
     endBar: e.end_bar ?? "", external: e.external, organisation: e.organisation || "", notes: e.notes || "",
     source: e.source_kind ? { kind: e.source_kind, id: e.source_id } : null, locked: Boolean(e.source_kind),
-    device: e.device || "", reference: e.reference || "", responsible: e.responsible || "", lead: null };
+    device: e.device || "", reference: e.reference || "", lead: null };
 }
 
 function agtPayload(d) {
   const number = (v) => v === "" || v == null ? null : Number(v);
   if (d.source && !d.id) {       // Übernahme: Stichwort, Beginn und Ort holt der Server aus der Statistik
     return { source: d.source, duration_min: number(d.duration), start_bar: number(d.startBar), end_bar: number(d.endBar),
-      notes: d.notes, device: d.device, responsible: d.responsible };
+      notes: d.notes, device: d.device };
   }
   const payload = { kind: d.kind, started_at: `${d.date}T${d.time}`, duration_min: number(d.duration), place: d.place,
     keyword: d.keyword, start_bar: number(d.startBar), end_bar: number(d.endBar), external: d.external,
-    organisation: d.external ? d.organisation : null, device: d.device, reference: d.reference, responsible: d.responsible,
+    organisation: d.external ? d.organisation : null, device: d.device, reference: d.reference,
     notes: d.notes, revision: d.revision };
   if (d.lead != null) delete payload.notes;      // die Wehrführung sieht und ändert keine Notizen
   return payload;
@@ -95,12 +95,12 @@ function agtPayload(d) {
 /** Formblatt: ein Eintrag für mehrere Personen (nennt die gewählten Personen, nie E-Mail-Adressen). */
 function emptyAgtSheet() {
   return { kind: "uebung_einsatz", date: agtToday(), time: "19:00", duration: "", place: "", keyword: "", device: "",
-    responsible: "", sign: false, members: [] };
+    sign: false, members: [] };
 }
 
 function agtSheetPayload(d) {
   return { kind: d.kind, started_at: `${d.date}T${d.time}`, duration_min: d.duration === "" ? null : Number(d.duration),
-    place: d.place, keyword: d.keyword, device: d.device, responsible: d.responsible, member_ids: d.members, sign: d.sign };
+    place: d.place, keyword: d.keyword, device: d.device, member_ids: d.members, sign: d.sign };
 }
 
 function agtField(label, name, value, { type = "text", span = "", attributes = "" } = {}) {
@@ -129,7 +129,6 @@ function agtFormHtml(d, ctx) {
       ${agtField("Ort (Einsatzstelle, Brandhaus, Übungscontainer)", "place", d.place, { attributes: `${lock && d.id ? "" : lock} maxlength="120"` })}
       ${agtField("Geräteart", "device", d.device, { attributes: 'maxlength="60" list="agt-devices"' })}
       ${fixed ? "" : agtField("Einsatznummer", "reference", d.reference, { attributes: 'maxlength="40"' })}
-      ${agtField("Verantwortliche/r", "responsible", d.responsible, { attributes: 'maxlength="80"' })}
       ${agtField("Startdruck (bar, optional)", "startBar", d.startBar, { type: "number", attributes: `min="0" max="${max}" step="1" inputmode="numeric"` })}
       ${agtField("Enddruck (bar, optional)", "endBar", d.endBar, { type: "number", attributes: `min="0" max="${max}" step="1" inputmode="numeric"` })}
       ${hint}
@@ -203,7 +202,7 @@ function agtCosignBadge(c) {
     : `<span class="tenant-badge stale" data-tip="Abgezeichnet von ${esc(c.name)} am ${formatDate(c.at)}, danach wurde der Eintrag geändert.">veraltet</span>`;
 }
 
-/** Zellen einer Zeile wie im Atemschutz-Nachweis: Datum, Art, Einsatznummer, Stichwort/Ort, Gerät, Dauer, Verantwortliche/r. */
+/** Zellen einer Zeile wie im Atemschutz-Nachweis: Datum, Art, Einsatznummer, Stichwort/Ort, Gerät, Dauer. */
 function agtEntryCells(e, kinds) {
   const by = e.entered_by ? `<br><span class="muted small">erfasst von ${esc(e.entered_by)}</span>` : "";
   return `<td>${formatDate(e.started_at)}<span class="member-sub">${formatTime(e.started_at)}</span></td>
@@ -212,12 +211,11 @@ function agtEntryCells(e, kinds) {
     <td><b>${esc(e.keyword || "–")}</b><br><span class="muted small">${esc(e.place || "")}</span></td>
     <td class="hide-mobile">${esc(e.device || "–")}</td>
     <td class="right">${formatDuration(e.duration_min)}${e.start_bar == null ? "" : `<br><span class="muted small">${e.start_bar} → ${e.end_bar} bar</span>`}</td>
-    <td class="hide-mobile">${esc(e.responsible || "–")}</td>
     <td>${agtCosignBadge(e.cosign)}</td>`;
 }
 
 const AGT_ENTRY_HEAD = `<th>Datum</th><th>Art</th><th class="hide-mobile">Einsatz-Nr.</th><th>Stichwort / Thema, Ort</th>
-  <th class="hide-mobile">Gerät</th><th class="right">Dauer</th><th class="hide-mobile">Verantwortliche/r</th><th>Abgezeichnet</th>`;
+  <th class="hide-mobile">Gerät</th><th class="right">Dauer</th><th>Abgezeichnet</th>`;
 
 /** Pflicht je Jahr: Streckendurchgang und Übung unter Einsatzbedingungen. */
 function agtYearlyHtml(totals, kinds, year) {
@@ -269,9 +267,9 @@ function agtPassHtml(p) {
   const strecke = by("strecke").map((e) => [e.started_at.slice(0, 4), formatDate(e.started_at), formatDuration(e.duration_min), passSigned(e)]);
   const operational = by("einsatz", "uebung_einsatz").map((e) => [esc(e.reference || ""), formatDate(e.started_at),
     e.kind === "einsatz" ? esc(e.place || "") : "", e.kind === "uebung_einsatz" ? esc(e.place || "") : "", esc(e.device || ""),
-    formatDuration(e.duration_min), esc(e.keyword || ""), esc(e.responsible || ""), passSigned(e)]);
+    formatDuration(e.duration_min), esc(e.keyword || ""), passSigned(e)]);
   const other = by("uebung").map((e) => [formatDate(e.started_at), esc(e.keyword || ""), esc(e.place || ""), esc(e.device || ""),
-    formatDuration(e.duration_min), esc(e.responsible || ""), passSigned(e)]);
+    formatDuration(e.duration_min), passSigned(e)]);
   return `<div class="agt-pass">
     <section class="pass-sheet">
       <table class="pass-form"><tr><td colspan="2"><span>Feuerwehr:</span> ${esc(config.name)}</td></tr>
@@ -286,10 +284,10 @@ function agtPassHtml(p) {
     <section class="pass-sheet"><h2 class="pass-title">Nachweis über durchgeführte Atemschutzübungen in der Übungsstrecke</h2>
       ${passTable(["Jahr", "Datum", "Dauer", "Abgezeichnet / Unterschrift"], strecke, PASS_ROWS.strecke)}</section>
     <section class="pass-sheet"><h2 class="pass-title">Nachweis über Atemschutzeinsätze und Übungen unter einsatzmäßigen Bedingungen</h2>
-      ${passTable(["Einsatznummer", "Datum", "Einsatz / Einsatzstelle", "Brandhaus / Übungscontainer", "Geräteart", "Einsatzdauer", "Einsatzart<sup>*)</sup>", "Verantwortlicher", "Abgezeichnet"], operational, PASS_ROWS.operational)}
+      ${passTable(["Einsatznummer", "Datum", "Einsatz / Einsatzstelle", "Brandhaus / Übungscontainer", "Geräteart", "Einsatzdauer", "Einsatzart<sup>*)</sup>", "Abgezeichnet"], operational, PASS_ROWS.operational)}
       <p class="pass-note"><sup>*)</sup> z. B. Brand, Technische Hilfeleistung, Strahlenschutz, Gefährliche Güter, Heißausbildung</p></section>
     ${other.length ? `<section class="pass-sheet"><h2 class="pass-title">Weitere Atemschutzübungen</h2>
-      ${passTable(["Datum", "Thema", "Ort", "Geräteart", "Dauer", "Verantwortlicher", "Abgezeichnet"], other, PASS_ROWS.other)}</section>` : ""}
+      ${passTable(["Datum", "Thema", "Ort", "Geräteart", "Dauer", "Abgezeichnet"], other, PASS_ROWS.other)}</section>` : ""}
   </div>`;
 }
 
@@ -573,7 +571,6 @@ function renderAgtSheet() {
       ${field("Thema / Einsatzart", "keyword", d.keyword, { attributes: 'maxlength="120"' })}
       ${field("Ort (Brandhaus, Übungscontainer, Strecke)", "place", d.place, { attributes: 'maxlength="120"' })}
       ${field("Geräteart", "device", d.device, { attributes: 'maxlength="60" list="agt-sheet-devices"' })}
-      ${field("Verantwortliche/r", "responsible", d.responsible, { attributes: 'maxlength="80"' })}
       <label class="toggle span-2"><input type="checkbox" data-agt-sheet="sign" ${d.sign ? "checked" : ""}> gleich mit meinem Namen abzeichnen (nicht bei meinem eigenen Eintrag)</label>
     </div>
     <datalist id="agt-sheet-devices">${(s.devices || []).map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
@@ -621,7 +618,7 @@ async function agtSheetSubmit(e) {
   await agtRun(async () => {
     const result = await apiJson("/api/atemschutz/exercise", "POST", agtSheetPayload(agt.sheet));
     const skipped = result.skipped.length ? `, ${plural(result.skipped.length, "Person", "Personen")} übersprungen (Eintrag schon vorhanden)` : "";
-    agt.sheet = { ...emptyAgtSheet(), kind: agt.sheet.kind, place: agt.sheet.place, device: agt.sheet.device, responsible: agt.sheet.responsible };
+    agt.sheet = { ...emptyAgtSheet(), kind: agt.sheet.kind, place: agt.sheet.place, device: agt.sheet.device };
     agt.summary = agt.cosign = null;
     await loadAgtSheet();
     renderAgtSheet();

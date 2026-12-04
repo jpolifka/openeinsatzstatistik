@@ -601,8 +601,6 @@ def seed_atemschutz(tenant, members, rng, today):
     carriers = {m["id"]: m for m in members if m["agt_ok"]}
     ordered = [m for m in members if m["agt_ok"]]
     with db.connection(tenancy.tenant_path(slug)) as con:
-        lead_name = ordered[0]["name"] if ordered else DEMO_MEMBER
-
         def entry(member, kind, start, minutes, place, keyword, source=None, external=0, organisation=None, notes=None,
                   reference=None, entered_by=None):
             start_bar = rng.choice((280, 290, 300))
@@ -610,10 +608,10 @@ def seed_atemschutz(tenant, members, rng, today):
             device = None if external else rng.choice(atemschutz.DEVICES[:2])
             con.execute(
                 "INSERT OR IGNORE INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                "end_bar, external, organisation, notes, device, reference, responsible, entered_by, source_kind, source_id) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "end_bar, external, organisation, notes, device, reference, entered_by, source_kind, source_id) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (member, kind, to_iso(start), to_iso(start + dt.timedelta(minutes=minutes)), minutes, place, keyword, start_bar,
-                 end_bar, external, organisation, notes, device, reference, None if external else lead_name, entered_by,
+                 end_bar, external, organisation, notes, device, reference, entered_by,
                  source[0] if source else None, source[1] if source else None))
 
         def medical(member, examined, valid, with_file=True, confirmed=True):

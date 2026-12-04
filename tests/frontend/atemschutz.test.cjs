@@ -86,9 +86,9 @@ test("Atemschutzpass: Spalten wie im gedruckten Nachweis, ohne Notizen und Drüc
   const { context } = load({ config: { scope: "t:a", name: "FF Altenau" } });
   const html = vm.runInContext(`agtPassHtml({ name: "Beispiel, Anna", kinds: ${KINDS}, entries: [
     { kind: "einsatz", started_at: "2026-03-12T10:00:00", duration_min: 30, place: "Musterweg 1", keyword: "B2", reference: "17/2026",
-      device: "Behältergerät", responsible: "M. Muster", cosign: { name: "Willi Wehrführer", at: "2026-03-14 10:00:00", valid: true } },
+      device: "Behältergerät", cosign: { name: "Willi Wehrführer", at: "2026-03-14 10:00:00", valid: true } },
     { kind: "uebung_einsatz", started_at: "2026-05-02T19:00:00", duration_min: 40, place: "Brandhaus", keyword: "Heißausbildung",
-      reference: null, device: null, responsible: null, cosign: null },
+      reference: null, device: null, cosign: null },
     { kind: "strecke", started_at: "2026-04-01T18:00:00", duration_min: 20, place: "Strecke", cosign: null }],
     medical: [{ examined_on: "2025-02-01", valid_until: "2028-02-01", has_file: true, confirmed: { name: "Willi Wehrführer", at: "2025-02-03 09:00:00" } }] })`, context);
   assert.match(html, /Atemschutzpass/);
@@ -108,11 +108,11 @@ test("Wehrführung erfasst ohne Notizen; das Formblatt nennt nur Personen-IDs un
   const payload = (code) => vm.runInContext(code, context);
   const lead = payload(`agtPayload({ id: null, revision: null, kind: "uebung_einsatz", date: "2026-03-01", time: "19:00", duration: "40",
     place: "Brandhaus", keyword: "", startBar: "", endBar: "", external: false, organisation: "", notes: "geheim", source: null,
-    device: "Behältergerät", reference: "", responsible: "M. Muster", lead: 7 })`);
+    device: "Behältergerät", reference: "", lead: 7 })`);
   assert.equal("notes" in lead, false);
   assert.equal(lead.device, "Behältergerät");
   const sheet = payload(`agtSheetPayload({ kind: "uebung_einsatz", date: "2026-03-01", time: "19:00", duration: "40", place: "Brandhaus",
-    keyword: "", device: "", responsible: "", sign: true, members: [1, 2] })`);
+    keyword: "", device: "", sign: true, members: [1, 2] })`);
   assert.deepEqual([...sheet.member_ids], [1, 2]);
   assert.equal(sheet.started_at, "2026-03-01T19:00");
   assert.equal(sheet.sign, true);

@@ -42,7 +42,6 @@ class EntryBase(_In):
     organisation: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["organisation"])
     device: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["device"])
     reference: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["reference"])
-    responsible: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["responsible"])
     revision: Optional[int] = Field(default=None, ge=0, strict=True)
 
 
@@ -63,7 +62,6 @@ class SheetIn(_In):
     place: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["place"])
     keyword: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["keyword"])
     device: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["device"])
-    responsible: Optional[str] = Field(default=None, max_length=atemschutz.LIMITS["responsible"])
     member_ids: List[int] = Field(max_length=atemschutz.MAX_SHEET)
     sign: bool = False
 

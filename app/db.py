@@ -458,8 +458,7 @@ def _add_atemschutz(con):
 
 def _extend_atemschutz(con):
     """Atemschutzpass: vierte Art „Übung unter Einsatzbedingungen“ (die CHECK-Regel von `kind` ändert sich, deshalb wird
-    `agt_entry` neu aufgebaut; Abzeichnungen bleiben erhalten), Felder wie im Pass (Gerät, Einsatznummer,
-    Verantwortliche/r), Vermerk, wer einen Eintrag für eine andere Person erfasst hat. G26.3: Nachweis als PDF
+    `agt_entry` neu aufgebaut; Abzeichnungen bleiben erhalten), Felder wie im Pass (Gerät, Einsatznummer), Vermerk, wer einen Eintrag für eine andere Person erfasst hat. G26.3: Nachweis als PDF
     (`agt_medical_file`) und Bestätigung durch die Wehrführung."""
     con.execute("CREATE TABLE agt_cosign_keep AS SELECT * FROM agt_cosign")
     con.execute("DROP TABLE agt_cosign")
@@ -494,6 +493,11 @@ def _extend_atemschutz(con):
         "CREATE TABLE agt_medical_file (medical_id INTEGER PRIMARY KEY REFERENCES agt_medical(id) ON DELETE CASCADE, "
         "member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, filename TEXT NOT NULL, size INTEGER NOT NULL, "
         "sha256 TEXT NOT NULL, content BLOB NOT NULL, created TEXT NOT NULL DEFAULT (datetime('now', 'localtime')))")
+
+
+def _drop_agt_responsible(con):
+    """„Verantwortliche/r“ am Atemschutz-Eintrag entfällt: Die Abzeichnung durch die Wehrführung leistet das."""
+    con.execute("ALTER TABLE agt_entry DROP COLUMN responsible")
 
 
 def _add_training_roles(con):
@@ -580,7 +584,8 @@ def _add_bulk_delete(con):
 TENANT_MIGRATIONS = [_create_legacy_schema, _rename_to_english, _add_tenant_tables, _add_bks_ids,
                      _add_pending_reports, _add_fleet_names, _add_incident_revision, _add_import_jobs,
                      _add_abort_reason, _add_report_details, _add_manual_fields, _add_trainings,
-                     _add_checkin_pin, _add_atemschutz, _add_signoff_csa, _add_agt_cosign, _extend_atemschutz]
+                     _add_checkin_pin, _add_atemschutz, _add_signoff_csa, _add_agt_cosign, _extend_atemschutz,
+                     _drop_agt_responsible]
 CENTRAL_MIGRATIONS = [_create_central_schema, _add_dpa, _add_records, _add_notices, _add_fee_schedules, _add_roles,
                       _records_per_vg, _add_consumed_magic_links, _add_completed_imports, _add_tenant_archive,
                       _add_vg_defaults, _settings_for_fee_roles, _add_sessions,

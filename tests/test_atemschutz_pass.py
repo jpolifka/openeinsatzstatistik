@@ -9,7 +9,7 @@ from test_atemschutz import ENTRY, PDF, _as, _rows, _set_email, add_medical, wor
 from app import atemschutz, db, tenancy
 
 OPERATIONAL = {**ENTRY, "kind": "uebung_einsatz", "place": "Brandhaus Musterstadt", "keyword": "Heißausbildung",
-               "device": "Behältergerät", "responsible": "M. Muster", "reference": "17/2025"}
+               "device": "Behältergerät", "reference": "17/2025"}
 
 
 def _entry(client, **fields):
@@ -41,8 +41,8 @@ def test_migration_keeps_cosigns_and_allows_the_new_kind(tmp_path):
 def test_operational_exercise_with_pass_fields(world):
     _as(world, "anna@example.org")
     entry = _entry(world)
-    assert (entry["kind"], entry["device"], entry["responsible"], entry["reference"]) == \
-        ("uebung_einsatz", "Behältergerät", "M. Muster", "17/2025")
+    assert (entry["kind"], entry["device"], entry["reference"]) == \
+        ("uebung_einsatz", "Behältergerät", "17/2025")
     state = world.get("/api/atemschutz/me?year=2025").json()
     assert state["kinds"]["uebung_einsatz"] == "Übung unter Einsatzbedingungen"
     assert state["totals"]["uebung_einsatz"] == {"count": 1, "minutes": 20}
@@ -54,7 +54,7 @@ def test_operational_exercise_with_pass_fields(world):
 def test_take_over_incident_fills_the_incident_number(world):
     _as(world, "anna@example.org")
     r = world.post("/api/atemschutz/me/entries", json={"source": {"kind": "incident", "id": world.ids["incident"]},
-                                                       "duration_min": 30, "device": "Langzeitgerät", "responsible": "M. Muster"})
+                                                       "duration_min": 30, "device": "Langzeitgerät"})
     assert r.status_code == 200, r.text
     assert (r.json()["reference"], r.json()["device"]) == ("1/2025", "Langzeitgerät")
 
@@ -173,7 +173,7 @@ def test_lead_cannot_reach_another_wehr(world):
 # ---------------------------------------------------------------- Formblatt
 def _sheet(world, **fields):
     return {"kind": "uebung_einsatz", "started_at": "2025-06-10T19:00", "duration_min": 40, "place": "Brandhaus",
-            "keyword": "Heißausbildung", "device": "Behältergerät", "responsible": "M. Muster",
+            "keyword": "Heißausbildung", "device": "Behältergerät",
             "member_ids": [world.ids["anna"], world.ids["berta"]], **fields}
 
 

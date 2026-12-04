@@ -39,8 +39,7 @@ MAX_BAR = 400
 MAX_ENTRIES = 5000                   # je Person (Schutz vor Fluten)
 MAX_MEDICAL = 100
 MAX_SHEET = 200                      # Personen je Formblatt
-LIMITS = {"place": 120, "keyword": 120, "organisation": 120, "notes": 1000, "device": 60, "reference": 40,
-          "responsible": 80}
+LIMITS = {"place": 120, "keyword": 120, "organisation": 120, "notes": 1000, "device": 60, "reference": 40}
 # Funktionen, die über mehrere Personen lesen dürfen (Allowlist für den Quelltexttest)
 SUMMARY_FUNCTIONS = ("summary", "summary_years", "reminder_candidates", "integrity", "recent_audit", "people_list",
                      "signer_name", "cosign_list", "cosign", "uncosign", "person_detail", "lead_own", "exercise_sheet",
@@ -114,8 +113,7 @@ def clean_entry(fields):
             "duration_min": minutes, "place": _text(fields, "place"), "keyword": _text(fields, "keyword"),
             "start_bar": start_bar, "end_bar": end_bar, "external": int(external),
             "organisation": organisation if external else None, "notes": _text(fields, "notes"),
-            "device": _text(fields, "device"), "reference": _text(fields, "reference"),
-            "responsible": _text(fields, "responsible")}
+            "device": _text(fields, "device"), "reference": _text(fields, "reference")}
 
 
 def _day(value, label):
@@ -219,7 +217,7 @@ class Own:
             source_kind, source_id = source
             origin = self.source_fields(source_kind, source_id)
             fields = {**origin, **{k: v for k, v in fields.items() if k in ("duration_min", "start_bar", "end_bar", "notes",
-                                                                           "device", "responsible") and v is not None},
+                                                                           "device") and v is not None},
                       "kind": SOURCE_KINDS[source_kind], "external": False,
                       "duration_min": fields.get("duration_min") or origin.get("duration_min")}
         clean = clean_entry(fields)
@@ -227,9 +225,9 @@ class Own:
         try:
             entry_id = self.con.execute(
                 "INSERT INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                "end_bar, external, organisation, notes, device, reference, responsible, entered_by, source_kind, source_id) "
+                "end_bar, external, organisation, notes, device, reference, entered_by, source_kind, source_id) "
                 "VALUES (:member_id, :kind, :started_at, :ended_at, :duration_min, :place, :keyword, :start_bar, :end_bar, "
-                ":external, :organisation, :notes, :device, :reference, :responsible, :entered_by, :source_kind, :source_id)",
+                ":external, :organisation, :notes, :device, :reference, :entered_by, :source_kind, :source_id)",
                 {**clean, "member_id": self.member_id, "source_kind": source_kind, "source_id": source_id,
                  "entered_by": entered_by}).lastrowid
         except Exception as e:
@@ -246,7 +244,7 @@ class Own:
         if current["source_kind"]:
             # Herkunft bleibt: Art und Beginn stammen aus der Statistik, angepasst werden Dauer, Druck und Notizen
             fields = {**current, **{k: v for k, v in fields.items() if k in ("duration_min", "start_bar", "end_bar", "notes",
-                                                                           "place", "device", "responsible")}}
+                                                                           "place", "device")}}
         if self.lead:
             fields = {**fields, "notes": current["notes"]}          # Notizen bleiben bei der Person, wie sie sind
         clean = clean_entry(fields)
@@ -254,7 +252,7 @@ class Own:
             "UPDATE agt_entry SET kind = :kind, started_at = :started_at, ended_at = :ended_at, duration_min = :duration_min, "
             "place = :place, keyword = :keyword, start_bar = :start_bar, end_bar = :end_bar, external = :external, "
             "organisation = :organisation, notes = :notes, device = :device, reference = :reference, "
-            "responsible = :responsible, revision = revision + 1, modified = datetime('now', 'localtime') "
+            "revision = revision + 1, modified = datetime('now', 'localtime') "
             "WHERE id = :id AND member_id = :member_id AND revision = :revision",
             {**clean, "id": entry_id, "member_id": self.member_id, "revision": revision})
         if cursor.rowcount != 1:
@@ -410,8 +408,8 @@ class Own:
         bisherigen Wehr (Quelle), ohne Stichwort bzw. Thema, ohne Einsatznummer und Notizen (Freitext kann Dritte nennen).
         Die PDF-Nachweise der G26.3 und ihre Bestätigung bleiben in der bisherigen Wehr: die neue Wehrführung prüft neu."""
         entries = [dict(r) for r in self.con.execute(
-            "SELECT kind, started_at, ended_at, duration_min, place, start_bar, end_bar, external, organisation, device, "
-            "responsible FROM agt_entry WHERE member_id = ? ORDER BY started_at", (self.member_id,))]
+            "SELECT kind, started_at, ended_at, duration_min, place, start_bar, end_bar, external, organisation, device "
+            "FROM agt_entry WHERE member_id = ? ORDER BY started_at", (self.member_id,))]
         medical = [dict(r) for r in self.con.execute(
             "SELECT examined_on, valid_until FROM agt_medical WHERE member_id = ? ORDER BY valid_until",
             (self.member_id,))]
@@ -426,8 +424,8 @@ class Own:
                 self._guard_count("agt_entry", MAX_ENTRIES)
                 self.con.execute(
                     "INSERT INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                    "end_bar, external, organisation, device, responsible) VALUES (:member_id, :kind, :started_at, :ended_at, "
-                    ":duration_min, :place, NULL, :start_bar, :end_bar, :external, :organisation, :device, :responsible)", {**e, "member_id": self.member_id})
+                    "end_bar, external, organisation, device) VALUES (:member_id, :kind, :started_at, :ended_at, "
+                    ":duration_min, :place, NULL, :start_bar, :end_bar, :external, :organisation, :device)", {**e, "member_id": self.member_id})
         for m in data["medical"]:
             if not self.con.execute("SELECT 1 FROM agt_medical WHERE member_id = ? AND examined_on = ? AND valid_until = ?",
                                     (self.member_id, m["examined_on"], m["valid_until"])).fetchone():
