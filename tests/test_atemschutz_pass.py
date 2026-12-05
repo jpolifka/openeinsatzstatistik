@@ -21,12 +21,13 @@ def _entry(client, **fields):
 # ---------------------------------------------------------------- Migration
 def test_migration_keeps_cosigns_and_allows_the_new_kind(tmp_path):
     con = db.connect(str(tmp_path / "t.db"))
-    db.migrate(con, db.TENANT_MIGRATIONS[:-1])
+    db.migrate(con, db.TENANT_MIGRATIONS[:db.TENANT_MIGRATIONS.index(db._extend_atemschutz)])    # Stand vor dem Umbau
     con.execute("INSERT INTO member (name, last_name, first_name, sort_order) VALUES ('Muster, Max', 'Muster', 'Max', 1)")
     con.execute("INSERT INTO agt_entry (member_id, kind, started_at, duration_min) VALUES (1, 'strecke', '2025-03-01T10:00', 20)")
     con.execute("INSERT INTO agt_cosign (entry_id, member_id, revision, name, email) VALUES (1, 1, 0, 'W. Führung', 'w@example.org')")
     con.commit()
     db.migrate(con)
+    assert "responsible" not in {r["name"] for r in con.execute("PRAGMA table_info(agt_entry)")}
     assert con.execute("SELECT kind, device FROM agt_entry").fetchone()[:] == ("strecke", None)
     assert con.execute("SELECT name FROM agt_cosign WHERE entry_id = 1").fetchone()[0] == "W. Führung"
     con.execute("INSERT INTO agt_entry (member_id, kind, started_at, duration_min) VALUES (1, 'uebung_einsatz', '2025-04-01T10:00', 30)")

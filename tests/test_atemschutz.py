@@ -494,7 +494,7 @@ def test_email_never_leaks_through_other_endpoints(world):
 
 def test_migration_adds_columns_to_existing_database():
     con = db.connect(":memory:")
-    db.migrate(con, db.TENANT_MIGRATIONS[:-1])
+    db.migrate(con, db.TENANT_MIGRATIONS[:db.TENANT_MIGRATIONS.index(db._add_atemschutz)])
     con.execute("INSERT INTO member (name, last_name, first_name, sort_order) VALUES ('Muster, Max', 'Muster', 'Max', 1)")
     con.commit()
     db.migrate(con)
