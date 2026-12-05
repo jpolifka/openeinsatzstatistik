@@ -14,6 +14,7 @@ G26.3, Abzeichnungen und Erinnerung sowie Stammdatensätze, Hinweise und eine we
 Die Übungen fließen wie im Betrieb nie in die Einsatzauswertungen ein.
 """
 import datetime as dt
+import hashlib
 import json
 import random
 
@@ -22,6 +23,12 @@ from app.demo import VG_SLUG, WEHREN
 from app.timeutil import to_iso
 
 DEMO_EMAIL = "demo@demo.invalid"
+DEMO_PDF_TEXT = b"BT /F1 14 Tf 20 60 Td (Demo: Bescheinigung G26.3 - keine Bedenken) Tj ET"
+# Kleinstes gültiges PDF für die Demo-Nachweise der G26.3 (erfundener Inhalt)
+DEMO_PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+            b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 120]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n"
+            b"4 0 obj<</Length " + str(len(DEMO_PDF_TEXT)).encode() + b">>stream\n" + DEMO_PDF_TEXT + b"\nendstream endobj\n"
+            b"5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
 DEMO_MEMBER = "Sample, Paul"          # Person, der die Atemschutz-Dokumentation des Demo-Kontos gehört
 SEED = 20260101
 
@@ -594,21 +601,35 @@ def seed_atemschutz(tenant, members, rng, today):
     carriers = {m["id"]: m for m in members if m["agt_ok"]}
     ordered = [m for m in members if m["agt_ok"]]
     with db.connection(tenancy.tenant_path(slug)) as con:
-        def entry(member, kind, start, minutes, place, keyword, source=None, external=0, organisation=None, notes=None):
+        def entry(member, kind, start, minutes, place, keyword, source=None, external=0, organisation=None, notes=None,
+                  reference=None, entered_by=None):
             start_bar = rng.choice((280, 290, 300))
             end_bar = max(40, int(start_bar - minutes * rng.uniform(3.2, 5.5)))
+            device = None if external else rng.choice(atemschutz.DEVICES[:2])
             con.execute(
                 "INSERT OR IGNORE INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                "end_bar, external, organisation, notes, source_kind, source_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "end_bar, external, organisation, notes, device, reference, entered_by, source_kind, source_id) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (member, kind, to_iso(start), to_iso(start + dt.timedelta(minutes=minutes)), minutes, place, keyword, start_bar,
-                 end_bar, external, organisation, notes, source[0] if source else None, source[1] if source else None))
+                 end_bar, external, organisation, notes, device, reference, entered_by,
+                 source[0] if source else None, source[1] if source else None))
 
-        for r in con.execute("SELECT a.member_id, a.agt_min, i.id, i.started_at, i.place, i.keyword, i.subcode FROM attendance a "
+        def medical(member, examined, valid, with_file=True, confirmed=True):
+            row = con.execute("INSERT INTO agt_medical (member_id, examined_on, valid_until, confirmed_by, confirmed_at) "
+                              "VALUES (?,?,?,?,?)", (member, examined.isoformat(), valid.isoformat(),
+                                                     DEMO_MEMBER if confirmed else None,
+                                                     to_iso(at(examined + dt.timedelta(days=2), 9, 0)) if confirmed else None))
+            if with_file:
+                con.execute("INSERT INTO agt_medical_file (medical_id, member_id, filename, size, sha256, content) VALUES (?,?,?,?,?,?)",
+                            (row.lastrowid, member, "G26-3-Bescheinigung.pdf", len(DEMO_PDF), hashlib.sha256(DEMO_PDF).hexdigest(), DEMO_PDF))
+
+        for r in con.execute("SELECT a.member_id, a.agt_min, i.id, i.number, i.year, i.started_at, i.place, i.keyword, i.subcode FROM attendance a "
                              "JOIN incident i ON i.id = a.incident_id WHERE a.agt = 1 AND a.agt_min > 0").fetchall():
             if r["member_id"] in carriers and rng.random() < 0.9:
                 start = dt.datetime.fromisoformat(r["started_at"]) + dt.timedelta(minutes=12)
                 entry(r["member_id"], "einsatz", start, r["agt_min"], r["place"], f"{r['keyword']}.{r['subcode']}",
-                      ("incident", r["id"]), notes="Innenangriff, Wärmebildkamera" if rng.random() < 0.1 else None)
+                      ("incident", r["id"]), notes="Innenangriff, Wärmebildkamera" if rng.random() < 0.1 else None,
+                      reference=f"{r['number']}/{r['year']}" if r["number"] is not None else None)
         for r in con.execute("SELECT t.id, t.started_at, t.place, t.topic, a.member_id FROM training t "
                              "JOIN training_attendance a ON a.training_id = t.id WHERE t.category = 'Atemschutz'").fetchall():
             if r["member_id"] in carriers:
@@ -620,6 +641,12 @@ def seed_atemschutz(tenant, members, rng, today):
                 if day < today and rng.random() < 0.75:
                     entry(m["id"], "strecke", at(day, 9, 30), rng.randint(18, 30), "Atemschutzstrecke Musterkreis", None,
                           external=1, organisation="Kreisfeuerwehrverband Musterland")
+            # Übung unter Einsatzbedingungen (einmal im Jahr Pflicht): im Vorjahr fast alle, in diesem Jahr nur ein Teil
+            for year, share in ((today.year - 1, 0.9), (today.year, 0.55)):
+                day = dt.date(year, 9, 14) if year < today.year else today - dt.timedelta(days=50)
+                if day < today and rng.random() < share:
+                    entry(m["id"], "uebung_einsatz", at(day, 18, 30), rng.randint(30, 45), "Brandhaus Musterkreis",
+                          "Heißausbildung")
             if rng.random() < 0.3:
                 entry(m["id"], "einsatz", at(today - dt.timedelta(days=rng.randint(30, 200)), 15, 0), rng.randint(12, 33),
                       "Altwiesen", "B2.08", external=1, organisation="Feuerwehr Altwiesen (Nachbarhilfe)",
@@ -627,17 +654,24 @@ def seed_atemschutz(tenant, members, rng, today):
         # G26.3: gültig, bald ablaufend (Erinnerungsfenster), abgelaufen, noch lange gültig, fehlend
         plan = (today + dt.timedelta(days=640), today + dt.timedelta(days=21), today - dt.timedelta(days=40),
                 today + dt.timedelta(days=95), None)
+        # Nachweise mit PDF der Bescheinigung; bestätigt von der Wehrführung – außer Nr. 3 (wartet) und Nr. 1 (Altbestand ohne PDF)
         for i, m in enumerate(ordered):
             until = plan[i] if i < len(plan) else today + dt.timedelta(days=rng.randint(200, 900))
             if until is None:
                 continue
             exam = until - dt.timedelta(days=365 * 3)
             if i == 0:
-                con.execute("INSERT INTO agt_medical (member_id, examined_on, valid_until) VALUES (?,?,?)",
-                            (m["id"], (exam - dt.timedelta(days=1095)).isoformat(), exam.isoformat()))
-            con.execute("INSERT INTO agt_medical (member_id, examined_on, valid_until) VALUES (?,?,?)",
-                        (m["id"], exam.isoformat(), until.isoformat()))
+                medical(m["id"], exam - dt.timedelta(days=1095), exam, with_file=True, confirmed=True)
+            medical(m["id"], exam, until, with_file=i != 1, confirmed=i not in (1, 3))
         paul = con.execute("SELECT id FROM member WHERE name = ?", (DEMO_MEMBER,)).fetchone()
+        if paul and slug == "musterstadt":
+            # Formblatt: eine Übung unter Einsatzbedingungen für die Gruppe, erfasst und abgezeichnet von der Wehrführung
+            day = today - dt.timedelta(days=30)
+            for m in ordered[3:8]:
+                if m["id"] != paul["id"]:
+                    entry(m["id"], "uebung_einsatz", at(day, 19, 0), 40, "Übungscontainer Musterkreis", "Atemschutz-Gruppenübung",
+                          entered_by=DEMO_MEMBER)
+                    atemschutz.audit(con, DEMO_EMAIL, "agt.lead.entry.create", m["id"])
         if paul and slug == "musterstadt":
             con.execute("UPDATE member SET email = ? WHERE id = ?", (DEMO_EMAIL, paul["id"]))
             con.execute("INSERT OR REPLACE INTO agt_reminder (member_id, offsets) VALUES (?, '[60, 30, 14]')", (paul["id"],))

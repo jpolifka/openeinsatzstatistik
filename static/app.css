@@ -913,3 +913,28 @@ a { color: var(--brand-dark); }
 /* Rückfrage „Alle Einsätze löschen“: Auswahl Jahr / alle Jahre */
 .dialog fieldset.field { border: 0; padding: 0; margin: 14px 0 6px; display: flex; flex-direction: column; gap: 6px; }
 .dialog fieldset.field legend { padding: 0; margin-bottom: 4px; font-size: .85rem; color: var(--gray); }
+
+/* Atemschutz: Pflicht je Jahr, Teilnehmerliste des Formblatts */
+.agt-yearly { margin: 10px 0 0; }
+.agt-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px; max-height: 420px; overflow: auto; margin: 8px 0 12px; }
+.agt-person { margin: 0; }
+
+/* Atemschutzpass: nüchterne Linien und helle Überschriften wie im gedruckten Pass */
+.agt-pass { display: grid; gap: 18px; }
+.pass-sheet { background: var(--white); color: var(--text); border: 1px solid var(--text); padding: 22px 26px; }
+.pass-title { font-weight: 300; font-size: 1.7rem; margin: 6px 0 16px; text-align: center; color: var(--text); }
+.pass-form { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+.pass-form td { border: 1px solid var(--text); padding: 14px 10px; font-size: 1rem; width: 50%; }
+.pass-form td[colspan] { width: auto; }
+.pass-form td span { font-size: .8rem; color: var(--gray); margin-right: 6px; }
+.pass-table { width: 100%; border-collapse: collapse; }
+.pass-table th, .pass-table td { border: 1px solid var(--text); padding: 4px 6px; font-size: .82rem; height: 32px; text-align: center; vertical-align: middle; }
+.pass-table th { font-weight: 700; vertical-align: bottom; }
+.pass-sub { display: block; font-size: .72rem; color: var(--gray); }
+.pass-note { font-size: .75rem; color: var(--gray); margin: 8px 0 0; }
+@media print {
+  .agt-pass { gap: 0; }
+  .pass-sheet { border: 0; padding: 0; break-after: page; }
+  .pass-sheet:last-child { break-after: auto; }
+  .pass-table th, .pass-table td { height: 9mm; }
+}

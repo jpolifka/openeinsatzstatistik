@@ -456,6 +456,50 @@ def _add_atemschutz(con):
                     "BEGIN SELECT RAISE(ABORT, 'Das Protokoll ist nur anhängbar.'); END")
 
 
+def _extend_atemschutz(con):
+    """Atemschutzpass: vierte Art „Übung unter Einsatzbedingungen“ (die CHECK-Regel von `kind` ändert sich, deshalb wird
+    `agt_entry` neu aufgebaut; Abzeichnungen bleiben erhalten), Felder wie im Pass (Gerät, Einsatznummer), Vermerk, wer einen Eintrag für eine andere Person erfasst hat. G26.3: Nachweis als PDF
+    (`agt_medical_file`) und Bestätigung durch die Wehrführung."""
+    con.execute("CREATE TABLE agt_cosign_keep AS SELECT * FROM agt_cosign")
+    con.execute("DROP TABLE agt_cosign")
+    con.execute(
+        "CREATE TABLE agt_entry_new (id INTEGER PRIMARY KEY, member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, "
+        "kind TEXT NOT NULL CHECK (kind IN ('einsatz', 'uebung_einsatz', 'uebung', 'strecke')), started_at TEXT NOT NULL, "
+        "ended_at TEXT, duration_min INTEGER NOT NULL CHECK (duration_min BETWEEN 0 AND 1440), place TEXT, keyword TEXT, "
+        "start_bar INTEGER CHECK (start_bar BETWEEN 0 AND 400), end_bar INTEGER CHECK (end_bar BETWEEN 0 AND 400), "
+        "external INTEGER NOT NULL DEFAULT 0, organisation TEXT, notes TEXT, "
+        "source_kind TEXT CHECK (source_kind IN ('incident', 'training')), source_id INTEGER, "
+        "revision INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL DEFAULT (datetime('now', 'localtime')), modified TEXT, "
+        "device TEXT, reference TEXT, responsible TEXT, entered_by TEXT, "
+        "CHECK (end_bar IS NULL OR start_bar IS NULL OR end_bar <= start_bar), "
+        "CHECK ((source_kind IS NULL) = (source_id IS NULL)))")
+    con.execute("INSERT INTO agt_entry_new (id, member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
+                "end_bar, external, organisation, notes, source_kind, source_id, revision, created, modified) "
+                "SELECT id, member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, end_bar, external, "
+                "organisation, notes, source_kind, source_id, revision, created, modified FROM agt_entry")
+    con.execute("DROP TABLE agt_entry")
+    con.execute("ALTER TABLE agt_entry_new RENAME TO agt_entry")
+    con.execute("CREATE INDEX agt_entry_member ON agt_entry(member_id, started_at)")
+    con.execute("CREATE UNIQUE INDEX agt_entry_source ON agt_entry(member_id, source_kind, source_id) "
+                "WHERE source_kind IS NOT NULL")
+    con.execute("CREATE TABLE agt_cosign (entry_id INTEGER PRIMARY KEY REFERENCES agt_entry(id) ON DELETE CASCADE, "
+                "member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, revision INTEGER NOT NULL, "
+                "name TEXT NOT NULL, email TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')))")
+    con.execute("INSERT INTO agt_cosign SELECT entry_id, member_id, revision, name, email, at FROM agt_cosign_keep")
+    con.execute("DROP TABLE agt_cosign_keep")
+    for column in ("entered_by", "confirmed_by", "confirmed_at"):
+        con.execute(f"ALTER TABLE agt_medical ADD COLUMN {column} TEXT")
+    con.execute(
+        "CREATE TABLE agt_medical_file (medical_id INTEGER PRIMARY KEY REFERENCES agt_medical(id) ON DELETE CASCADE, "
+        "member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE, filename TEXT NOT NULL, size INTEGER NOT NULL, "
+        "sha256 TEXT NOT NULL, content BLOB NOT NULL, created TEXT NOT NULL DEFAULT (datetime('now', 'localtime')))")
+
+
+def _drop_agt_responsible(con):
+    """„Verantwortliche/r“ am Atemschutz-Eintrag entfällt: Die Abzeichnung durch die Wehrführung leistet das."""
+    con.execute("ALTER TABLE agt_entry DROP COLUMN responsible")
+
+
 def _add_training_roles(con):
     """Rechte für Übungsdienste: Erfasser/in, Wehrleiter/in (und alle, die davon erben) bekommen sie; dazu die eigene
     Rolle Ausbilder/in (rbac.BKS_ROLES, add_roles setzt auch die Stufen der BKS-Rollen mit den neuen Rechten)."""
@@ -540,7 +584,8 @@ def _add_bulk_delete(con):
 TENANT_MIGRATIONS = [_create_legacy_schema, _rename_to_english, _add_tenant_tables, _add_bks_ids,
                      _add_pending_reports, _add_fleet_names, _add_incident_revision, _add_import_jobs,
                      _add_abort_reason, _add_report_details, _add_manual_fields, _add_trainings,
-                     _add_checkin_pin, _add_atemschutz, _add_signoff_csa, _add_agt_cosign]
+                     _add_checkin_pin, _add_atemschutz, _add_signoff_csa, _add_agt_cosign, _extend_atemschutz,
+                     _drop_agt_responsible]
 CENTRAL_MIGRATIONS = [_create_central_schema, _add_dpa, _add_records, _add_notices, _add_fee_schedules, _add_roles,
                       _records_per_vg, _add_consumed_magic_links, _add_completed_imports, _add_tenant_archive,
                       _add_vg_defaults, _settings_for_fee_roles, _add_sessions,

@@ -14,6 +14,15 @@ ENTRY = {"kind": "strecke", "started_at": "2025-03-12T19:00", "duration_min": 20
          "start_bar": 300, "end_bar": 120}
 
 
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+def add_medical(client, examined_on, valid_until, url="/api/atemschutz/me/medical", content=PDF, name="G26-3.pdf"):
+    """G26.3-Nachweis eintragen: Daten und PDF der Bescheinigung als Formular."""
+    return client.post(url, data={"examined_on": examined_on, "valid_until": valid_until},
+                       files={"file": (name, content, "application/pdf")})
+
+
 @pytest.fixture
 def world(make_client):
     vg_a, a1 = make_tenant("wehr-a1", "vg-a")
@@ -306,7 +315,7 @@ def test_foreign_entry_ids_are_not_found_and_stay_untouched(world):
 def test_foreign_medical_and_reminder_stay_untouched(world, monkeypatch):
     monkeypatch.setattr("app.mail.SMTP_HOST", "smtp.example.org")
     _as(world, "berta@example.org")
-    medical = world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": "2028-02-01"})
+    medical = add_medical(world, "2025-02-01", "2028-02-01")
     assert medical.status_code == 200
     medical_id = medical.json()["medical"][0]["id"]
     assert world.put("/api/atemschutz/me/reminder", json={"offsets": [30]}).json() == {"reminder": [30]}
@@ -367,7 +376,7 @@ def test_agt_self_cannot_read_anything_else(world):
 def test_summary_has_only_totals(world):
     _as(world, "anna@example.org")
     world.post("/api/atemschutz/me/entries", json={**ENTRY, "notes": "geheim", "place": "Geheimort"})
-    world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": "2026-02-01"})
+    add_medical(world, "2025-02-01", "2026-02-01")
     _as(world, "lead@example.org")
     response = world.get("/api/atemschutz/summary?year=2025")
     assert response.status_code == 200
@@ -383,14 +392,15 @@ def test_summary_has_only_totals(world):
 def test_lead_sees_all_entries_of_a_person_without_notes(world):
     _as(world, "anna@example.org")
     world.post("/api/atemschutz/me/entries", json={**ENTRY, "notes": "geheim", "place": "Übungsort"})
-    world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": "2026-02-01"})
+    add_medical(world, "2025-02-01", "2026-02-01")
     anna = world.ids["anna"]
     _as(world, "lead@example.org")
     r = world.get(f"/api/atemschutz/people/{anna}?year=2025")
     assert r.status_code == 200
     body = r.json()
     assert body["name"] and len(body["entries"]) == 1 and body["entries"][0]["place"] == "Übungsort"
-    assert body["medical"] == [{"examined_on": "2025-02-01", "valid_until": "2026-02-01"}]
+    assert [(m["examined_on"], m["valid_until"], m["has_file"], m["confirmed"]) for m in body["medical"]] == \
+        [("2025-02-01", "2026-02-01", True, None)]
     assert "geheim" not in r.text and "@" not in r.text
     audit = _rows("wehr-a1", "SELECT email, action, member_id FROM agt_audit WHERE action = 'agt.person.view'")
     assert [tuple(x) for x in audit] == [("lead@example.org", "agt.person.view", anna)]
@@ -415,7 +425,7 @@ def test_audit_log_is_append_only_and_free_of_values(world):
 # ---------------------------------------------------------------- G26.3 und Erinnerung
 def test_medical_validation_and_current(world):
     _as(world, "anna@example.org")
-    post = lambda **b: world.post("/api/atemschutz/me/medical", json=b)       # noqa: E731
+    post = lambda **b: add_medical(world, b["examined_on"], b["valid_until"])       # noqa: E731
     assert post(examined_on="2025-02-30", valid_until="2026-02-01").status_code == 422
     assert post(examined_on="2025-02-01", valid_until="2025-01-01").status_code == 422
     assert post(examined_on="2025-02-01", valid_until="2031-02-01").status_code == 422
@@ -484,7 +494,7 @@ def test_email_never_leaks_through_other_endpoints(world):
 
 def test_migration_adds_columns_to_existing_database():
     con = db.connect(":memory:")
-    db.migrate(con, db.TENANT_MIGRATIONS[:-1])
+    db.migrate(con, db.TENANT_MIGRATIONS[:db.TENANT_MIGRATIONS.index(db._add_atemschutz)])
     con.execute("INSERT INTO member (name, last_name, first_name, sort_order) VALUES ('Muster, Max', 'Muster', 'Max', 1)")
     con.commit()
     db.migrate(con)
@@ -502,7 +512,7 @@ def _sent_mails(world, today, monkeypatch, valid_until="2026-02-01", offsets=(60
     if login_first:
         tenancy.record_login("anna@example.org")
     _as(world, "anna@example.org")
-    world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": valid_until})
+    add_medical(world, "2025-02-01", valid_until)
     world.put("/api/atemschutz/me/reminder", json={"offsets": list(offsets)})
     sent = []
     tenants = tenancy.vg_tenants(world.ids["vg-a"])
@@ -590,7 +600,7 @@ def test_transfer_moves_atemschutz_data_anonymised(world, monkeypatch):
     world.post("/api/atemschutz/me/entries", json={"source": {"kind": "incident", "id": world.ids["incident"]},
                                                    "duration_min": 40, "start_bar": 300, "end_bar": 100, "notes": "mit Max M."})
     world.post("/api/atemschutz/me/entries", json={**ENTRY, "external": True, "organisation": "Werkfeuerwehr", "kind": "uebung"})
-    world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": "2026-02-01"})
+    add_medical(world, "2025-02-01", "2026-02-01")
     world.put("/api/atemschutz/me/reminder", json={"offsets": [30]})
     _as(world, "lead@example.org")
     done = world.post(f"/api/admin/wehr-a1/members/{world.ids['anna']}/transfer", json={"to_slug": "wehr-a2"})
@@ -646,7 +656,7 @@ def test_transfer_twice_does_not_duplicate(world):
 def test_superadmin_check_shows_numbers_only(world):
     _as(world, "anna@example.org")
     world.post("/api/atemschutz/me/entries", json={**ENTRY, "notes": "geheim", "place": "Geheimort"})
-    world.post("/api/atemschutz/me/medical", json={"examined_on": "2025-02-01", "valid_until": "2026-02-01"})
+    add_medical(world, "2025-02-01", "2026-02-01")
     _as(world, "admin@example.org")
     response = world.get("/api/super/atemschutz")
     assert response.status_code == 200

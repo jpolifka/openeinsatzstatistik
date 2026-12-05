@@ -10,24 +10,40 @@ Harte Leitplanken (siehe Tests in tests/test_atemschutz.py):
   Einträge (`cosign_list`, `cosign`, `uncosign`); sie stehen in SUMMARY_FUNCTIONS, und der Test über den Quelltext lässt
   nur dort SQL ohne `member_id` zu. Abgezeichnet wird mit dem Namen der abzeichnenden Person; die Abzeichnung gilt nur für
   die abgezeichnete Revision des Eintrags.
+- Führungskräfte (`agt.evaluate`) erfassen Einträge und G26.3-Nachweise auch für andere Personen (z. B. ohne Handy): über
+  `lead_own` entsteht wieder ein `Own` genau dieser Person (alle SQL bleibt an `member_id` gebunden), jede Handlung
+  steht als `agt.lead.…` im Protokoll und der Eintrag trägt den Namen der erfassenden Person (`entered_by`). Notizen
+  sehen und ändern sie nie.
+- G26.3-Nachweise gibt es nur mit PDF der Bescheinigung (`agt_medical_file`); die Wehrführung bestätigt sie. Das PDF
+  sieht nur die Person selbst und die Wehrführung (jeder Abruf wird protokolliert).
 - Die Tabellen agt_* fließen nie in `metrics`, Einsatzauswertungen, Export oder VG-Gesamtansicht ein.
 """
 import datetime as dt
+import hashlib
 import json
+import os
 import re
 
 from app.timeutil import normalize_iso, parse_iso
 
-KINDS = {"einsatz": "Einsatz", "uebung": "Übung", "strecke": "Streckendurchgang"}
+KINDS = {"einsatz": "Einsatz", "uebung_einsatz": "Übung unter Einsatzbedingungen", "uebung": "Übung",
+         "strecke": "Streckendurchgang"}
+# Pflicht je Kalenderjahr (FwDV 7): Belastungsübung in der Übungsstrecke und Übung unter Einsatzbedingungen
+YEARLY = ("strecke", "uebung_einsatz")
+DEVICES = ("Behältergerät", "Langzeitgerät", "Filtergerät")      # Vorschläge für die Geräteart (Freitext)
+MAX_FILE = 5 * 1024 * 1024                                       # PDF der G26.3-Bescheinigung
+MEDICAL_FIELDS = ("id", "examined_on", "valid_until", "revision", "entered_by", "confirmed_by", "confirmed_at")
 SOURCE_KINDS = {"incident": "einsatz", "training": "uebung"}
 REMINDER_DAYS = (60, 30, 14)         # zwei Monate, ein Monat, zwei Wochen vor Ablauf der G26.3
 MAX_BAR = 400
 MAX_ENTRIES = 5000                   # je Person (Schutz vor Fluten)
 MAX_MEDICAL = 100
-LIMITS = {"place": 120, "keyword": 120, "organisation": 120, "notes": 1000}
+MAX_SHEET = 200                      # Personen je Formblatt
+LIMITS = {"place": 120, "keyword": 120, "organisation": 120, "notes": 1000, "device": 60, "reference": 40}
 # Funktionen, die über mehrere Personen lesen dürfen (Allowlist für den Quelltexttest)
 SUMMARY_FUNCTIONS = ("summary", "summary_years", "reminder_candidates", "integrity", "recent_audit", "people_list",
-                     "signer_name", "cosign_list", "cosign", "uncosign", "person_detail")
+                     "signer_name", "cosign_list", "cosign", "uncosign", "person_detail", "lead_own", "exercise_sheet",
+                     "confirm_medical", "unconfirm_medical")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -73,7 +89,7 @@ def clean_entry(fields):
     """Geprüfte Felder eines Eintrags; Ende = Beginn + Dauer."""
     kind = fields.get("kind")
     if kind not in KINDS:
-        raise ValueError("Art: Einsatz, Übung oder Streckendurchgang.")
+        raise ValueError("Art: Einsatz, Übung (auch unter Einsatzbedingungen) oder Streckendurchgang.")
     try:
         started = parse_iso(fields.get("started_at"))
     except ValueError:
@@ -96,7 +112,8 @@ def clean_entry(fields):
             "ended_at": (started + dt.timedelta(minutes=minutes)).isoformat(timespec="seconds"),
             "duration_min": minutes, "place": _text(fields, "place"), "keyword": _text(fields, "keyword"),
             "start_bar": start_bar, "end_bar": end_bar, "external": int(external),
-            "organisation": organisation if external else None, "notes": _text(fields, "notes")}
+            "organisation": organisation if external else None, "notes": _text(fields, "notes"),
+            "device": _text(fields, "device"), "reference": _text(fields, "reference")}
 
 
 def _day(value, label):
@@ -106,6 +123,26 @@ def _day(value, label):
         return dt.date.fromisoformat(value)
     except ValueError:
         raise ValueError(f"{label}: kein gültiges Datum.")
+
+
+def clean_pdf(filename, content):
+    """Prüft das PDF der G26.3-Bescheinigung (Größe, Dateikopf) und liefert einen unbedenklichen Dateinamen."""
+    if not content:
+        raise ValueError("Bitte die Bescheinigung der Untersuchung als PDF anhängen.")
+    if len(content) > MAX_FILE:
+        raise ValueError("Die PDF-Datei ist größer als 5 MB.")
+    if not content.startswith(b"%PDF-"):
+        raise ValueError("Bitte eine PDF-Datei anhängen.")
+    name = os.path.basename((filename or "").replace("\\", "/")).strip() or "G26-3.pdf"
+    name = re.sub(r"[^\w .()\-]", "_", name)[:100]
+    return name if name.lower().endswith(".pdf") else name + ".pdf"
+
+
+def requirements(people):
+    """Wer hat die jährlichen Übungen (Strecke, Übung unter Einsatzbedingungen) im Jahr schon gemacht? Gezählt werden die
+    Geräteträger (`carrier`) aus `summary`."""
+    carriers = [p for p in people if p["carrier"]]
+    return {k: {"done": sum(1 for p in carriers if p["kinds"][k]["count"]), "of": len(carriers)} for k in YEARLY}
 
 
 def entry_json(row):
@@ -119,13 +156,14 @@ def entry_json(row):
 class Own:
     """Zugriff auf die Atemschutz-Daten genau einer Person. Alle Methoden binden `member_id` in jede Abfrage."""
 
-    def __init__(self, con, member_id, email=None):
+    def __init__(self, con, member_id, email=None, lead=False):
         if not isinstance(member_id, int) or isinstance(member_id, bool):
             raise TypeError("member_id fehlt")
-        self.con, self.member_id, self.email = con, member_id, email
+        self.con, self.member_id, self.email, self.lead = con, member_id, email, lead
 
     def _log(self, action):
-        audit(self.con, self.email, action, self.member_id)
+        # Handelt die Führungskraft für die Person, steht das im Protokoll (agt.lead.…)
+        audit(self.con, self.email, "agt.lead." + action[4:] if self.lead else action, self.member_id)
 
     # ------------------------------------------------------------ Einträge
     def years(self):
@@ -178,18 +216,20 @@ class Own:
         if source:
             source_kind, source_id = source
             origin = self.source_fields(source_kind, source_id)
-            fields = {**origin, **{k: v for k, v in fields.items() if k in ("duration_min", "start_bar", "end_bar", "notes")
-                                   and v is not None},
+            fields = {**origin, **{k: v for k, v in fields.items() if k in ("duration_min", "start_bar", "end_bar", "notes",
+                                                                           "device") and v is not None},
                       "kind": SOURCE_KINDS[source_kind], "external": False,
                       "duration_min": fields.get("duration_min") or origin.get("duration_min")}
         clean = clean_entry(fields)
+        entered_by = signer_name(self.con, self.email) if self.lead else None
         try:
             entry_id = self.con.execute(
                 "INSERT INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                "end_bar, external, organisation, notes, source_kind, source_id) VALUES (:member_id, :kind, :started_at, "
-                ":ended_at, :duration_min, :place, :keyword, :start_bar, :end_bar, :external, :organisation, :notes, "
-                ":source_kind, :source_id)",
-                {**clean, "member_id": self.member_id, "source_kind": source_kind, "source_id": source_id}).lastrowid
+                "end_bar, external, organisation, notes, device, reference, entered_by, source_kind, source_id) "
+                "VALUES (:member_id, :kind, :started_at, :ended_at, :duration_min, :place, :keyword, :start_bar, :end_bar, "
+                ":external, :organisation, :notes, :device, :reference, :entered_by, :source_kind, :source_id)",
+                {**clean, "member_id": self.member_id, "source_kind": source_kind, "source_id": source_id,
+                 "entered_by": entered_by}).lastrowid
         except Exception as e:
             if "UNIQUE" in str(e):
                 raise ValueError("Diese Teilnahme ist schon übernommen.")
@@ -204,12 +244,15 @@ class Own:
         if current["source_kind"]:
             # Herkunft bleibt: Art und Beginn stammen aus der Statistik, angepasst werden Dauer, Druck und Notizen
             fields = {**current, **{k: v for k, v in fields.items() if k in ("duration_min", "start_bar", "end_bar", "notes",
-                                                                           "place")}}
+                                                                           "place", "device")}}
+        if self.lead:
+            fields = {**fields, "notes": current["notes"]}          # Notizen bleiben bei der Person, wie sie sind
         clean = clean_entry(fields)
         cursor = self.con.execute(
             "UPDATE agt_entry SET kind = :kind, started_at = :started_at, ended_at = :ended_at, duration_min = :duration_min, "
             "place = :place, keyword = :keyword, start_bar = :start_bar, end_bar = :end_bar, external = :external, "
-            "organisation = :organisation, notes = :notes, revision = revision + 1, modified = datetime('now', 'localtime') "
+            "organisation = :organisation, notes = :notes, device = :device, reference = :reference, "
+            "revision = revision + 1, modified = datetime('now', 'localtime') "
             "WHERE id = :id AND member_id = :member_id AND revision = :revision",
             {**clean, "id": entry_id, "member_id": self.member_id, "revision": revision})
         if cursor.rowcount != 1:
@@ -230,7 +273,8 @@ class Own:
         """Felder aus einem Einsatz bzw. einer Übung – nur wenn diese Person dort teilgenommen hat, sonst NotFound."""
         if kind == "incident":
             row = self.con.execute(
-                "SELECT i.started_at, i.ended_at, i.keyword, i.place FROM incident i JOIN attendance a ON a.incident_id = i.id "
+                "SELECT i.started_at, i.ended_at, i.keyword, i.place, i.number, i.year FROM incident i "
+                "JOIN attendance a ON a.incident_id = i.id "
                 "WHERE i.id = ? AND a.member_id = ?", (source_id, self.member_id)).fetchone()
         elif kind == "training":
             row = self.con.execute(
@@ -242,6 +286,9 @@ class Own:
         if not row:
             raise NotFound
         origin = dict(row)
+        number, year = origin.pop("number", None), origin.pop("year", None)
+        if number is not None:
+            origin["reference"] = f"{number}/{year}"
         if origin["started_at"] and origin["ended_at"]:
             try:
                 minutes = round((parse_iso(origin["ended_at"]) - parse_iso(origin["started_at"])).total_seconds() / 60)
@@ -273,28 +320,70 @@ class Own:
 
     # ------------------------------------------------------------ G26.3
     def medical(self):
-        return [{k: r[k] for k in ("id", "examined_on", "valid_until", "revision")} for r in self.con.execute(
-            "SELECT id, examined_on, valid_until, revision FROM agt_medical WHERE member_id = ? "
-            "ORDER BY valid_until DESC, id DESC", (self.member_id,))]
+        rows = self.con.execute(
+            "SELECT m.id, m.examined_on, m.valid_until, m.revision, m.entered_by, m.confirmed_by, m.confirmed_at, "
+            "(SELECT f.size FROM agt_medical_file f WHERE f.medical_id = m.id AND f.member_id = ?) AS file_size "
+            "FROM agt_medical m WHERE m.member_id = ? ORDER BY m.valid_until DESC, m.id DESC",
+            (self.member_id, self.member_id))
+        return [{**{k: r[k] for k in ("id", "examined_on", "valid_until", "revision", "entered_by")},
+                 "has_file": r["file_size"] is not None,
+                 "confirmed": {"name": r["confirmed_by"], "at": r["confirmed_at"]} if r["confirmed_by"] else None}
+                for r in rows]
 
-    def add_medical(self, examined_on, valid_until):
+    def add_medical(self, examined_on, valid_until, filename=None, content=None):
+        """Nachweis der Untersuchung – nur mit dem PDF der Bescheinigung. Von der Wehrführung erfasste Nachweise gelten als
+        von ihr bestätigt; die der Person selbst wartet auf die Bestätigung."""
         self._guard_count("agt_medical", MAX_MEDICAL)
         examined, valid = _day(examined_on, "Untersuchung"), _day(valid_until, "Nächste Prüfung")
         if valid < examined:
             raise ValueError("Die nächste Prüfung liegt vor der Untersuchung.")
         if valid > examined + dt.timedelta(days=366 * 5):
             raise ValueError("Die nächste Prüfung liegt mehr als fünf Jahre nach der Untersuchung.")
-        self.con.execute("INSERT INTO agt_medical (member_id, examined_on, valid_until) VALUES (?, ?, ?)",
-                         (self.member_id, examined.isoformat(), valid.isoformat()))
+        name = clean_pdf(filename, content)
+        by = signer_name(self.con, self.email) if self.lead else None
+        medical_id = self.con.execute(
+            "INSERT INTO agt_medical (member_id, examined_on, valid_until, entered_by, confirmed_by, confirmed_at) "
+            "VALUES (?, ?, ?, ?, ?, CASE WHEN ? IS NULL THEN NULL ELSE datetime('now', 'localtime') END)",
+            (self.member_id, examined.isoformat(), valid.isoformat(), by, by, by)).lastrowid
+        self.con.execute("INSERT INTO agt_medical_file (medical_id, member_id, filename, size, sha256, content) "
+                         "VALUES (?, ?, ?, ?, ?, ?)",
+                         (medical_id, self.member_id, name, len(content), hashlib.sha256(content).hexdigest(), content))
         self._log("agt.medical.create")
         return self.medical()
 
+    def medical_file(self, medical_id):
+        """(Dateiname, PDF) des Nachweises; die Einsicht der Wehrführung wird protokolliert."""
+        row = self.con.execute("SELECT filename, content FROM agt_medical_file WHERE medical_id = ? AND member_id = ?",
+                               (medical_id, self.member_id)).fetchone()
+        if not row:
+            raise NotFound
+        if self.lead:
+            self._log("agt.medical.file.view")
+        return row["filename"], bytes(row["content"])
+
     def delete_medical(self, medical_id):
+        self.con.execute("DELETE FROM agt_medical_file WHERE medical_id = ? AND member_id = ?", (medical_id, self.member_id))
         if self.con.execute("DELETE FROM agt_medical WHERE id = ? AND member_id = ?",
                             (medical_id, self.member_id)).rowcount != 1:
             raise NotFound
         self._log("agt.medical.delete")
         return self.medical()
+
+    # ------------------------------------------------------------ Atemschutzpass
+    def pass_data(self):
+        """Alles für den Atemschutzpass (alle Jahre, ohne Notizen und Drücke)."""
+        entries = self._with_cosign([entry_json(r) for r in self.con.execute(
+            "SELECT * FROM agt_entry WHERE member_id = ? ORDER BY started_at, id", (self.member_id,))])
+        for e in entries:
+            for key in ("notes", "start_bar", "end_bar", "used_bar"):
+                e.pop(key, None)
+        name = self.con.execute("SELECT name FROM member WHERE id = ?", (self.member_id,)).fetchone()["name"]
+        return {"name": name, "entries": entries, "medical": self.medical(), "kinds": KINDS}
+
+    def has_entry(self, kind, started_at, duration_min):
+        return bool(self.con.execute(
+            "SELECT 1 FROM agt_entry WHERE member_id = ? AND kind = ? AND started_at = ? AND duration_min = ?",
+            (self.member_id, kind, started_at, duration_min)).fetchone())
 
     # ------------------------------------------------------------ Einsicht durch Superadmins
     def admin_view(self):
@@ -316,9 +405,10 @@ class Own:
     # ------------------------------------------------------------ Wehrwechsel
     def export_anonymous(self):
         """Alles dieser Person für den Wechsel in eine andere Wehr – anonymisiert: ohne Verweise auf Einsätze und Übungen der
-        bisherigen Wehr (Quelle), ohne Stichwort bzw. Thema und ohne Notizen (Freitext kann Dritte nennen)."""
+        bisherigen Wehr (Quelle), ohne Stichwort bzw. Thema, ohne Einsatznummer und Notizen (Freitext kann Dritte nennen).
+        Die PDF-Nachweise der G26.3 und ihre Bestätigung bleiben in der bisherigen Wehr: die neue Wehrführung prüft neu."""
         entries = [dict(r) for r in self.con.execute(
-            "SELECT kind, started_at, ended_at, duration_min, place, start_bar, end_bar, external, organisation "
+            "SELECT kind, started_at, ended_at, duration_min, place, start_bar, end_bar, external, organisation, device "
             "FROM agt_entry WHERE member_id = ? ORDER BY started_at", (self.member_id,))]
         medical = [dict(r) for r in self.con.execute(
             "SELECT examined_on, valid_until FROM agt_medical WHERE member_id = ? ORDER BY valid_until",
@@ -334,8 +424,8 @@ class Own:
                 self._guard_count("agt_entry", MAX_ENTRIES)
                 self.con.execute(
                     "INSERT INTO agt_entry (member_id, kind, started_at, ended_at, duration_min, place, keyword, start_bar, "
-                    "end_bar, external, organisation) VALUES (:member_id, :kind, :started_at, :ended_at, :duration_min, "
-                    ":place, NULL, :start_bar, :end_bar, :external, :organisation)", {**e, "member_id": self.member_id})
+                    "end_bar, external, organisation, device) VALUES (:member_id, :kind, :started_at, :ended_at, "
+                    ":duration_min, :place, NULL, :start_bar, :end_bar, :external, :organisation, :device)", {**e, "member_id": self.member_id})
         for m in data["medical"]:
             if not self.con.execute("SELECT 1 FROM agt_medical WHERE member_id = ? AND examined_on = ? AND valid_until = ?",
                                     (self.member_id, m["examined_on"], m["valid_until"])).fetchone():
@@ -349,7 +439,7 @@ class Own:
     def erase(self):
         """Alle Atemschutz-Daten dieser Person löschen (nach dem Wechsel in eine andere Wehr)."""
         self._log("agt.transfer.out")
-        for table in ("agt_cosign", "agt_entry", "agt_medical", "agt_reminder_sent", "agt_reminder"):
+        for table in ("agt_cosign", "agt_entry", "agt_medical_file", "agt_medical", "agt_reminder_sent", "agt_reminder"):
             self.con.execute(f"DELETE FROM {table} WHERE member_id = ?", (self.member_id,))
 
     # ------------------------------------------------------------ Erinnerung
@@ -373,10 +463,12 @@ class Own:
 
 # ---------------------------------------------------------------- Auswertung der Wehrführung
 def summary(con, year):
-    """Je aktiver Person Minuten und Anzahl im Jahr (nach Art) und G26.3 gültig bis. Keine Einzeleinträge, Drücke, Orte
-    oder Notizen."""
+    """Je aktiver Person Minuten und Anzahl im Jahr (nach Art), G26.3 gültig bis (mit Stand von Nachweis und Bestätigung) und
+    `carrier` (Geräteträger: Eintrag im Jahr oder G26.3 zu irgendeinem Zeitpunkt des Jahres gültig – Grundlage der
+    jährlichen Pflichtübungen, siehe `requirements`). Keine Einzeleinträge, Drücke, Orte oder Notizen."""
     people = {r["id"]: {"id": r["id"], "name": r["name"], "linked": bool(r["email"]),
-                        "kinds": {k: {"count": 0, "minutes": 0} for k in KINDS}, "minutes": 0, "valid_until": None}
+                        "kinds": {k: {"count": 0, "minutes": 0} for k in KINDS}, "minutes": 0, "valid_until": None,
+                        "has_file": False, "confirmed": False, "carrier": False}
               for r in con.execute("SELECT id, name, email FROM member WHERE active = 1 ORDER BY name")}
     for r in con.execute("SELECT member_id, kind, COUNT(*) AS n, SUM(duration_min) AS m FROM agt_entry "
                          "WHERE substr(started_at, 1, 4) = ? GROUP BY member_id, kind", (f"{year:04d}",)):
@@ -384,9 +476,16 @@ def summary(con, year):
         if person:
             person["kinds"][r["kind"]] = {"count": r["n"], "minutes": r["m"] or 0}
             person["minutes"] += r["m"] or 0
-    for r in con.execute("SELECT member_id, MAX(valid_until) AS valid_until FROM agt_medical GROUP BY member_id"):
-        if r["member_id"] in people:
-            people[r["member_id"]]["valid_until"] = r["valid_until"]
+            person["carrier"] = True
+    for r in con.execute(
+            "SELECT m.member_id, m.examined_on, m.valid_until, m.confirmed_by IS NOT NULL AS confirmed, "
+            "EXISTS (SELECT 1 FROM agt_medical_file f WHERE f.medical_id = m.id) AS has_file "
+            "FROM agt_medical m ORDER BY m.valid_until, m.id"):
+        person = people.get(r["member_id"])
+        if person:                                      # aufsteigend: die jüngste Untersuchung gewinnt
+            person.update(valid_until=r["valid_until"], has_file=bool(r["has_file"]), confirmed=bool(r["confirmed"]))
+            if r["examined_on"] <= f"{year:04d}-12-31" and r["valid_until"] >= f"{year:04d}-01-01":
+                person["carrier"] = True
     return list(people.values())
 
 
@@ -421,7 +520,8 @@ def recent_audit(con, limit=20):
     return [{"email": r["email"], "action": r["action"], "at": r["at"]} for r in con.execute(
         "SELECT email, action, at FROM agt_audit WHERE action IN ('agt.summary.view', 'agt.check.view', 'agt.transfer.in', "
         "'agt.transfer.out', 'agt.admin.list', 'agt.admin.view', 'agt.cosign.view', 'agt.cosign.sign', "
-        "'agt.cosign.unsign', 'agt.person.view') ORDER BY id DESC LIMIT ?", (limit,))]
+        "'agt.cosign.unsign', 'agt.person.view', 'agt.medical.confirm', 'agt.medical.unconfirm') "
+        "OR action LIKE 'agt.lead.%' ORDER BY id DESC LIMIT ?", (limit,))]
 
 
 def people_list(con):
@@ -495,4 +595,60 @@ def person_detail(con, member_id, year, email):
     for e in entries:
         e.pop("notes", None)
     return {"id": member_id, "name": row["name"], "year": year, "entries": entries, "totals": own.totals(year),
-            "medical": [{k: m[k] for k in ("examined_on", "valid_until")} for m in own.medical()]}
+            "medical": own.medical(), "years": own.years()}
+
+
+# ---------------------------------------------------------------- Erfassen für andere Personen (Führungskräfte)
+def lead_own(con, member_id, email):
+    """Die Atemschutz-Daten einer aktiven Person, bearbeitet von einer Führungskraft (Recht `agt.evaluate`, vom Aufrufer
+    geprüft): Einträge und G26.3-Nachweise anlegen, ändern, löschen. Alles läuft über `Own` dieser Person und steht als
+    `agt.lead.…` im Protokoll; Notizen bleiben unsichtbar und unverändert."""
+    if not con.execute("SELECT 1 FROM member WHERE id = ? AND active = 1", (member_id,)).fetchone():
+        raise NotFound
+    return Own(con, member_id, email, lead=True)
+
+
+def exercise_sheet(con, fields, member_ids, email, sign=False):
+    """Formblatt: eine Übung (oder ein Einsatz) mit den Teilnehmenden einer Liste – für jede Person entsteht derselbe Eintrag
+    in ihrer Dokumentation. Wer denselben Eintrag (Art, Beginn, Dauer) schon hat, wird übersprungen. Mit `sign` zeichnet die
+    Führungskraft die Einträge gleich ab (nie ihren eigenen). Alles oder nichts."""
+    ids = list(dict.fromkeys(member_ids))
+    if not ids:
+        raise ValueError("Bitte mindestens eine Person wählen.")
+    if len(ids) > MAX_SHEET:
+        raise ValueError(f"Höchstens {MAX_SHEET} Personen je Formblatt.")
+    fields = {**fields, "external": False, "organisation": None, "notes": None}
+    clean = clean_entry(fields)
+    me = member_for(con, email)
+    created, skipped = [], []
+    for member_id in ids:
+        own = lead_own(con, member_id, email)
+        name = con.execute("SELECT name FROM member WHERE id = ?", (member_id,)).fetchone()["name"]
+        if own.has_entry(clean["kind"], clean["started_at"], clean["duration_min"]):
+            skipped.append(name)
+            continue
+        entry = own.create(fields)
+        if sign and member_id != me:
+            cosign(con, entry["id"], entry["revision"], email)
+        created.append(name)
+    return {"created": created, "skipped": skipped}
+
+
+def confirm_medical(con, member_id, medical_id, email):
+    """Die Wehrführung bestätigt den G26.3-Nachweis (setzt das PDF der Bescheinigung voraus). Den eigenen Nachweis
+    bestätigt niemand selbst."""
+    if member_for(con, email) == member_id:
+        raise ValueError("Den eigenen Nachweis bestätigt jemand anderes aus der Wehrführung.")
+    if not con.execute("SELECT 1 FROM agt_medical_file WHERE medical_id = ? AND member_id = ?",
+                       (medical_id, member_id)).fetchone():
+        raise ValueError("Ohne PDF der Bescheinigung kann der Nachweis nicht bestätigt werden.")
+    con.execute("UPDATE agt_medical SET confirmed_by = ?, confirmed_at = datetime('now', 'localtime') "
+                "WHERE id = ? AND member_id = ?", (signer_name(con, email), medical_id, member_id))
+    audit(con, email, "agt.medical.confirm", member_id)
+
+
+def unconfirm_medical(con, member_id, medical_id, email):
+    if con.execute("UPDATE agt_medical SET confirmed_by = NULL, confirmed_at = NULL WHERE id = ? AND member_id = ?",
+                   (medical_id, member_id)).rowcount != 1:
+        raise NotFound
+    audit(con, email, "agt.medical.unconfirm", member_id)

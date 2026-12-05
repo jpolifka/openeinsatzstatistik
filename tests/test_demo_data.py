@@ -122,7 +122,13 @@ def test_trainings_atemschutz_and_demo_user(seeded):
         assert any(p["done"] for p in csa) and any(not p["done"] for p in csa)
         assert con.execute("SELECT COUNT(*) FROM member WHERE active = 0").fetchone()[0] == 2
         kinds = {r[0] for r in con.execute("SELECT DISTINCT kind FROM agt_entry")}
-        assert kinds == {"einsatz", "uebung", "strecke"}
+        assert kinds == {"einsatz", "uebung_einsatz", "uebung", "strecke"}
+        assert con.execute("SELECT COUNT(*) FROM agt_entry WHERE entered_by IS NOT NULL").fetchone()[0]     # Formblatt der Wehrführung
+        assert con.execute("SELECT COUNT(*) FROM agt_entry WHERE reference IS NOT NULL AND device IS NOT NULL").fetchone()[0]
+        files = con.execute("SELECT COUNT(*) FROM agt_medical_file").fetchone()[0]
+        assert 0 < files < con.execute("SELECT COUNT(*) FROM agt_medical").fetchone()[0]                    # auch Altbestand ohne PDF
+        assert con.execute("SELECT COUNT(*) FROM agt_medical m WHERE confirmed_by IS NULL AND EXISTS "
+                           "(SELECT 1 FROM agt_medical_file f WHERE f.medical_id = m.id)").fetchone()[0]    # wartet auf Bestätigung
         assert con.execute("SELECT COUNT(*) FROM agt_entry WHERE external = 1").fetchone()[0]
         assert con.execute("SELECT COUNT(*) FROM agt_medical").fetchone()[0] >= 8
         signed = con.execute("SELECT COUNT(*) FROM agt_cosign c JOIN agt_entry e ON e.id = c.entry_id "

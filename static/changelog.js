@@ -6,6 +6,16 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-04",
+    items: [
+      "<b>Atemschutzpass:</b> Unter Atemschutz → Meine Einträge öffnet der Knopf <b>Atemschutzpass</b> deine Dokumentation in den Tabellen des gedruckten Passes (G 26.3, Übungsstrecke, Einsätze und Übungen unter einsatzmäßigen Bedingungen) – druckbar als A4 quer. Die Einträge haben dafür neue Angaben: Einsatznummer und Geräteart; die Drücke sind weiter optional.",
+      "<b>Übung unter Einsatzbedingungen:</b> Neue Art für Übungen im Brandhaus, Übungscontainer oder bei der Heißausbildung. Sie wird wie der Streckendurchgang einmal im Jahr verlangt: Du siehst in deiner Ansicht, ob beides für das Jahr eingetragen ist, und die Wehrführung sieht in der Auswertung, bei wem es noch „fehlt“ (auch als Liste „nur Personen mit offener Pflichtübung“).",
+      "<b>Formblatt für Atemschutzübungen:</b> Wehrführung und Stellvertretung finden unter Atemschutz → Formblatt eine Übung, die sie einmal erfassen und für alle Teilnehmenden ankreuzen – jede Person bekommt den Eintrag in ihre Dokumentation (optional gleich abgezeichnet).",
+      "<b>Erfassen für andere:</b> In der Auswertung können Wehrführung und Stellvertretung Einträge und G26.3-Nachweise auch für Personen erfassen, ändern oder löschen, die z. B. kein Handy dabei hatten oder keine E-Mail im Personalstamm haben. Das steht am Eintrag („erfasst von …“) und im Protokoll; Notizen bleiben bei der Person.",
+      "<b>G26.3 nur mit Bescheinigung:</b> Ein Nachweis braucht jetzt das PDF der ärztlichen Bescheinigung. Die Wehrführung prüft es und bestätigt den Nachweis; bis dahin steht „wartet auf Bestätigung“. Ältere Nachweise ohne PDF sind markiert. Hinweis für die Verbandsgemeinde: Die neuen Daten beschreibt die AVV-Vorlage Version 7.",
+    ],
+  },
+  {
     date: "2026-12-02",
     version: "2026-12-02.2",
     items: [

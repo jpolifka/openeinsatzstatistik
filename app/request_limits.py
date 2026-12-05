@@ -10,10 +10,12 @@ from starlette.responses import JSONResponse
 
 MB = 1024 * 1024
 DEFAULT_LIMIT = 2 * MB
-# Berichte: etwas mehr als importing.UPLOAD_MAX_BYTES (Multipart-Rahmen); AVV-PDF 10 MB; Stichwortkatalog 2 MB
+# Berichte: etwas mehr als importing.UPLOAD_MAX_BYTES (Multipart-Rahmen); AVV-PDF 10 MB; Stichwortkatalog 2 MB;
+# G26.3-Bescheinigung 5 MB
 UPLOAD_ROUTES = (
     (re.compile(r"/api/reports"), 105 * MB),
     (re.compile(r"/api/dpa/[^/]+/upload"), 11 * MB),
+    (re.compile(r"/api/atemschutz/(?:me|people/\d+)/medical"), 6 * MB),       # G26.3-Bescheinigung als PDF (5 MB)
     (re.compile(r"/api/admin/(?:vgs/[^/]+|[^/]+)/keywords/import"), 3 * MB),
 )
 
