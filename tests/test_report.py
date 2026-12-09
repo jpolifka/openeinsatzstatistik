@@ -218,3 +218,13 @@ def test_number_is_no_difference_with_numbering_by_date(con):
     assert [d["field"] for d in report.differences(existing, incident, CFG)] == ["Nr."]
     by_date = dataclasses.replace(CFG, numbering="by_date")
     assert report.differences(existing, incident, by_date) == []
+
+
+def test_keyword_with_leading_zero_is_recognized():
+    from app.bks_common import _parse_keyword
+    for text, expected in (("D01.02 Alarmierung durch: Leitstelle", ("D1", "02")), ("D1.02", ("D1", "02")),
+                           ("B2.07", ("B2", "07")), ("h01.3", ("H1", "03"))):
+        warnings = {"warnings": []}
+        assert _parse_keyword(text, warnings) == expected and not warnings["warnings"]
+    warnings = {"warnings": []}
+    assert _parse_keyword("Blah", warnings) == ("Blah", "") and warnings["warnings"]
