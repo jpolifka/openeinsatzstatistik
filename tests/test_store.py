@@ -105,6 +105,9 @@ def test_find_existing_prefers_bks_report(con):
     assert store.find_existing(con, "9000003", 2026, 6) == first      # Nr. im Bericht geändert
     assert store.find_existing(con, "9999999", 2026, 6) == other      # unbekannter Bericht: über die Nr.
     assert store.find_existing(con, None, 2026, 7) is None
+    # anderer Bericht, andere Nr., aber derselbe Stammdatensatz der Wehr: Duplikat
+    assert store.find_existing(con, "9999998", 2026, 7, "9000001") == first
+    assert store.find_existing(con, "9999998", 2026, 7, "9000002") is None
     with pytest.raises(store.DuplicateIncident, match="9000003"):
         store.create_incident(con, {**FIELDS, "number": 8, "bks_report_id": "9000003"}, source="pdf")
     # Die BKS-Datensätze kommen nur aus der PDF: Bearbeiten im Formular lässt sie stehen

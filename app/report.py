@@ -296,7 +296,8 @@ def preview(con, report, numbered=True):
                        "agt": int(bool(p.get("agt"))), "agt_min": p.get("agt_min")})
     incident = to_incident(report, to_fields(report), people)
     existing_id = store.find_existing(con, incident["bks_report_id"], incident["year"],
-                                      incident["number"] if numbered else None)
+                                      incident["number"] if numbered else None,
+                                      incident.get("bks_record_id"))
     return incident, (store.load_incident(con, existing_id) if existing_id else None)
 
 
