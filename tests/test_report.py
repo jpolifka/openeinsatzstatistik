@@ -197,3 +197,11 @@ def test_keep_recorded_protects_manual_and_empty_values():
     fields = {"unit_leader": None, "tactic": "Außenangriff", "place": "Neu", "description": "Bericht"}
     assert report.keep_recorded(fields, original, set()) == {"tactic": "Außenangriff", "place": "Neu"}
     assert report.keep_recorded(fields, original, {"description"})["description"] == "Bericht"
+
+
+def test_control_center_report_is_recognized():
+    fez = {"unit": "FW NR#.ABC 00", "unit_name": "FEZ VG"}
+    assert report.is_control_center_report(fez)
+    assert report.is_control_center_report({"unit": "FW NR#.ABC 01", "unit_name": "FEZ Süd"})
+    assert not report.is_control_center_report({"unit": "FW NR#.ABC 02", "unit_name": "Musterstadt"})
+    assert not report.is_control_center_report({"unit": None, "unit_name": None})

@@ -80,6 +80,12 @@ def unit_label(report):
     return f"{report['unit']}{name}" if report.get("unit") else "unbekannte Einheit"
 
 
+def is_control_center_report(report):
+    """Bericht einer FEZ-Einheit, z. B. "FW NR#.ABC 00 (FEZ VG)": Einheit 00 oder FEZ im Namen."""
+    return bool(report.get("unit")) and (
+        bool(re.search(r"\bFEZ\b", report.get("unit_name") or "", re.I)) or bool(re.search(r" 00$", report["unit"])))
+
+
 # ---------------------------------------------------------------- Einsatz-Nr.
 def complete_number(report):
     """Einsatz-Nr. ergänzen, wenn das Feld fehlt oder anders geschrieben ist.
