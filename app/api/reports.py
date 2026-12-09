@@ -235,6 +235,15 @@ def api_notices(a: tenancy.Access = Depends(access)):
     return {"notices": [{**n, "can_close": n["tenant"] in writable} for n in notices]}
 
 
+@router.post("/api/notices/done-all")
+def api_close_all_notices(a: tenancy.Access = Depends(access)):
+    """Alle offenen Hinweise der Wehren erledigen, in denen der Benutzer Einsätze bearbeiten darf."""
+    ids = [t.id for t in a.tenants.values() if t.can(INCIDENTS) and t.can(WRITE)]
+    with tenancy.central() as con:
+        closed = records.close_all_notices(con, ids, a.email)
+    return {"closed": closed}
+
+
 @router.post("/api/notices/{notice_id}/done")
 def api_close_notice(notice_id: int, a: tenancy.Access = Depends(access)):
     with tenancy.central() as con:
