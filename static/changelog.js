@@ -8,6 +8,7 @@ const CHANGELOG = [
   {
     date: "2026-12-09",
     items: [
+      "<b>Einlesen:</b> Steht im Bericht kein Einheitsführer, aber der Einsatzleiter war anwesend, wird er ohne Prüfhinweis als Einheitsführung eingetragen. Der Hinweis erscheint nur noch, wenn die Einheitsführung leer bleibt.",
       "<b>Hinweise:</b> Über dem Hinweisfeld schließt <b>Alle erledigen</b> alle offenen Hinweise auf einmal – praktisch nach einem großen Import. Bereitliegende Berichte zur Übernahme bleiben erhalten.",
     ],
   },

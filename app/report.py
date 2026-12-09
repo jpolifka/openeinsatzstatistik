@@ -195,9 +195,10 @@ def _unit_leader(report):
     present = len(commander) >= 2 and any(
         normalize(p["last_name"]) == normalize(commander[-1]) and normalize(p["first_name"]) == normalize(commander[0])
         for p in report["people"])
-    report["warnings"].append("Kein Einheitsführer im Bericht – " + (
-        "Einsatzleiter eingetragen, bitte prüfen" if present else "Einheitsführung bitte manuell eintragen"))
-    return short_name(commander[0], commander[-1]) if present else ""
+    if present:
+        return short_name(commander[0], commander[-1])
+    report["warnings"].append("Kein Einheitsführer im Bericht – Einheitsführung bitte manuell eintragen")
+    return ""
 
 
 def _station_staff(report):

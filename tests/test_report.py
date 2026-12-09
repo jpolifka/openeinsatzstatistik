@@ -71,7 +71,7 @@ def test_fire_watch_and_missing_unit_leader():
     assert (r["keyword"], r["subcode"]) == ("S1", "00")
     assert r["description"].startswith("BSW / ")
     assert r["unit_leader"] == "M. Muster"                           # Einsatzleiter ist anwesend
-    assert any("Kein Einheitsführer" in w for w in r["warnings"])
+    assert not any("Einheitsführer" in w for w in r["warnings"])
 
 
 def test_number_from_other_spelling_or_filename():
