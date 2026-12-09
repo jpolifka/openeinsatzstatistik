@@ -6,6 +6,12 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-09",
+    items: [
+      "<b>Hinweise:</b> Über dem Hinweisfeld schließt <b>Alle erledigen</b> alle offenen Hinweise auf einmal – praktisch nach einem großen Import. Bereitliegende Berichte zur Übernahme bleiben erhalten.",
+    ],
+  },
+  {
     date: "2026-12-04",
     items: [
       "<b>Atemschutzpass:</b> Unter Atemschutz → Meine Einträge öffnet der Knopf <b>Atemschutzpass</b> deine Dokumentation in den Tabellen des gedruckten Passes (G 26.3, Übungsstrecke, Einsätze und Übungen unter einsatzmäßigen Bedingungen) – druckbar als A4 quer. Die Einträge haben dafür neue Angaben: Einsatznummer und Geräteart; die Drücke sind weiter optional.",

@@ -277,6 +277,19 @@ def close_notice(con, notice_id, email):
     con.execute("UPDATE notice SET done = datetime('now', 'localtime'), done_by = ? WHERE id = ?", (email, notice_id))
 
 
+def close_all_notices(con, tenant_ids, email, keep_kinds=("pending",)):
+    """Alle offenen Hinweise der Wehren erledigen (außer „bereitliegender Bericht“, der erst mit der Übernahme
+    hinfällig wird). Liefert die Zahl der erledigten Hinweise."""
+    if not tenant_ids:
+        return 0
+    marks = ",".join("?" * len(tenant_ids))
+    keep = ",".join("?" * len(keep_kinds))
+    return con.execute(
+        f"UPDATE notice SET done = datetime('now', 'localtime'), done_by = ? WHERE done IS NULL "
+        f"AND tenant_id IN ({marks}) AND kind NOT IN ({keep})",
+        (email, *tenant_ids, *keep_kinds)).rowcount
+
+
 def format_date(value):
     """Datum für Hinweistexte: TT.MM.JJJJ aus datetime oder ISO-Text."""
     value = to_iso(value) if isinstance(value, dt.datetime) else value

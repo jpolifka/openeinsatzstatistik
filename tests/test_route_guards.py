@@ -34,7 +34,7 @@ SELECTED = {
     "/api/atemschutz/people/{member_id}/medical/{medical_id}", "/api/atemschutz/people/{member_id}/medical/{medical_id}/file",
     "/api/atemschutz/people/{member_id}/medical/{medical_id}/confirm",
     "/api/config", "/api/dpa", "/api/evaluation", "/api/export", "/api/export/summary", "/api/feedback",
-    "/api/incidents", "/api/incidents/delete-all", "/api/notices", "/api/notices/{notice_id}/done", "/api/pending", "/api/pending/read",
+    "/api/incidents", "/api/incidents/delete-all", "/api/notices", "/api/notices/done-all", "/api/notices/{notice_id}/done", "/api/pending", "/api/pending/read",
     "/api/pending/{key}", "/api/records", "/api/records/review-all", "/api/records/{bks_record_id}/fees",
     "/api/records/{bks_record_id}/review", "/api/reports", "/api/reports/accept", "/api/reports/cancel",
     "/api/reports/jobs/{job}", "/api/scope", "/api/theme.css", "/api/trainings",

@@ -371,7 +371,7 @@ const HELP_SECTIONS = [
       notices: {
         title: "Hinweise",
         short: "Was andere für eure Wehr eingelesen haben, Abweichungen und fehlende Berichte.",
-        text: "Hinweise entstehen, wenn jemand ohne eigene Rolle in der Wehr (z. B. der Wehrleiter) einen Einsatz der Wehr einliest, wenn der Bericht einer anderen Wehr für eure Fahrzeuge andere Werte nennt, wenn laut Stammdatensatz oder fremdem Bericht eure Fahrzeuge ausgerückt sind, aber noch kein eigener Bericht erfasst ist, und wenn eine andere Wehr euren Bericht hochgeladen hat – er liegt dann zur Übernahme bereit („Übernehmen“). Erledigt markieren kann, wer Einsätze der Wehr bearbeiten darf.",
+        text: "Hinweise entstehen, wenn jemand ohne eigene Rolle in der Wehr (z. B. der Wehrleiter) einen Einsatz der Wehr einliest, wenn der Bericht einer anderen Wehr für eure Fahrzeuge andere Werte nennt, wenn laut Stammdatensatz oder fremdem Bericht eure Fahrzeuge ausgerückt sind, aber noch kein eigener Bericht erfasst ist, und wenn eine andere Wehr euren Bericht hochgeladen hat – er liegt dann zur Übernahme bereit („Übernehmen“). Erledigt markieren kann, wer Einsätze der Wehr bearbeiten darf; „Alle erledigen“ schließt alle offenen Hinweise auf einmal (z. B. nach einem großen Import), nur bereitliegende Berichte bleiben, bis sie übernommen sind.",
       },
       records: {
         title: "Prüfprotokoll",

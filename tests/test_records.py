@@ -107,6 +107,21 @@ def test_report_of_other_tenant_is_forwarded_and_notices_follow(vg):
     assert _notices(client) == []
 
 
+def test_close_all_notices_keeps_pending_and_respects_rights(vg):
+    client = _as(vg, "lead1@example.org")
+    data = _upload(client, "stamm.pdf", "a2.pdf")
+    _accept(client, data, "stamm.pdf")
+    _accept(client, data, "a2.pdf")
+    other = _as(vg, "lead2@example.org", "t:wehr-a2")
+    assert [n["kind"] for n in _notices(other)] == ["pending"]
+    assert other.post("/api/notices/done-all").json() == {"closed": 0}     # „pending“ bleibt
+    assert [n["kind"] for n in _notices(other)] == ["pending"]
+    client = _as(vg, "lead1@example.org")
+    assert [n["kind"] for n in _notices(client)] == ["missing"]
+    assert client.post("/api/notices/done-all").json() == {"closed": 1}
+    assert _notices(client) == []
+
+
 def test_import_by_vg_lead_is_shown_to_the_tenant(vg):
     client = _as(vg, "vglead@example.org", "vg:vg-a")
     data = _upload(client, "a2.pdf")

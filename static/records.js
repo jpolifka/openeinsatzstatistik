@@ -43,6 +43,9 @@ function noticeActions(n) {
   return open + take + done;
 }
 
+// Hinweise, die „Alle erledigen“ schließt (bereitliegende Berichte bleiben, bis sie übernommen sind)
+const closableNotices = () => records.notices.filter((n) => n.can_close && n.kind !== "pending");
+
 function renderNotices() {
   const el = $("#notices"), list = records.notices;
   const jobs = records.postprocessing;
@@ -52,6 +55,7 @@ function renderNotices() {
   el.innerHTML = `${jobs.length ? `<div class="message message-info">Gespeichert, zentrale Nachverarbeitung noch offen: ${jobs.map((j) => `${esc(j.tenant_name)} (${j.count})`).join(" · ")}. Automatische Wiederholung jede Minute; nicht erneut importieren.</div>` : ""}<div class="card notices no-print">
     <div class="notices-head">
       <strong>${plural(list.length, "Hinweis", "Hinweise")}</strong>
+      ${closableNotices().length > 1 ? `<button type="button" class="btn btn-outline btn-small" data-notices-done-all>Alle erledigen</button>` : ""}
       <button type="button" class="btn btn-light btn-small" data-notices-toggle>${records.showNotices ? "Ausblenden" : "Anzeigen"}</button>
     </div>
     ${records.showNotices ? `<ul class="notice-list">${list.map((n) => `<li class="notice">
@@ -109,6 +113,16 @@ $("#notices").addEventListener("click", async (e) => {
     if (button.dataset.noticeOpen) {
       const n = find(button.dataset.noticeOpen);
       await openIncident(n.incident_key, n.year);
+    }
+    if (button.matches("[data-notices-done-all]")) {
+      const count = closableNotices().length;
+      if (await askConfirm({ title: "Alle Hinweise erledigen?",
+        text: `${plural(count, "Hinweis wird", "Hinweise werden")} als erledigt markiert. Bereitliegende Berichte zur Übernahme bleiben.`,
+        confirm: "Alle erledigen" })) {
+        const done = await api("/api/notices/done-all", { method: "POST" });
+        toast(`${plural(done.closed, "Hinweis", "Hinweise")} erledigt.`);
+        await loadNotices();
+      }
     }
     if (button.dataset.noticePending) await readPendingReports(button.dataset.noticePending);
     if (button.dataset.noticeDone) {
