@@ -354,7 +354,8 @@ def save_master(r, vg_id, email):
 def forward(tenant, head, filename, data, email):
     """Bericht einer anderen Wehr der VG dort zur Übernahme ablegen -> Meldung für den Hochladenden."""
     with tenant.connection() as con:
-        if head["bks_report_id"] and store.find_existing(con, head["bks_report_id"], None, None):
+        if head["bks_report_id"] and store.find_existing(con, head["bks_report_id"], None, None,
+                                                         head.get("bks_record_id")):
             return f"Bericht der Einheit {report.unit_label(head)} – bei {tenant.name} bereits erfasst, übersprungen."
         count, size = store.pending_usage(con)
         if count >= PENDING_MAX_REPORTS or size + len(data) > PENDING_MAX_BYTES:

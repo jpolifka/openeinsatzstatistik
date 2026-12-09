@@ -197,10 +197,17 @@ def find_incident(con, year, number):
     return row["id"] if row else None
 
 
-def find_existing(con, bks_report_id, year, number):
-    """Erfasster Einsatz zu einem Bericht: über den Bericht im BKS-Portal, sonst über Jahr und Nr."""
+def find_existing(con, bks_report_id, year, number, bks_record_id=None):
+    """Erfasster Einsatz zu einem Bericht: über den Bericht im BKS-Portal, dann über den Stammdatensatz
+    (eine Wehr erfasst je Stammdatensatz einen Einsatz; weitere Berichte dazu sind Duplikate), sonst
+    über Jahr und Nr."""
     if bks_report_id:
         row = con.execute("SELECT id FROM incident WHERE bks_report_id = ?", (str(bks_report_id),)).fetchone()
+        if row:
+            return row["id"]
+    if bks_record_id:
+        row = con.execute("SELECT id FROM incident WHERE bks_record_id = ? ORDER BY id LIMIT 1",
+                          (str(bks_record_id),)).fetchone()
         if row:
             return row["id"]
     return find_incident(con, year, number)
