@@ -187,15 +187,12 @@ def _description(report):
 
 
 def _unit_leader(report):
-    """Person mit Funktion Einheitsführer; ersatzweise der Einsatzleiter, wenn er anwesend war."""
+    """Person mit Funktion Einheitsführer; ersatzweise der Einsatzleiter (auch ohne Eintrag in der Anwesenheit)."""
     leaders = [p for p in report["people"] if "Einheitsführer" in p["role"]]
     if leaders:
         return short_name(leaders[0]["first_name"], leaders[0]["last_name"])
     commander = report["incident_commander"].split()
-    present = len(commander) >= 2 and any(
-        normalize(p["last_name"]) == normalize(commander[-1]) and normalize(p["first_name"]) == normalize(commander[0])
-        for p in report["people"])
-    if present:
+    if len(commander) >= 2:
         return short_name(commander[0], commander[-1])
     report["warnings"].append("Kein Einheitsführer im Bericht – Einheitsführung bitte manuell eintragen")
     return ""

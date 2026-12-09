@@ -228,7 +228,7 @@ def _write_instructions(ws, sheet, last_member_column):
         "• Stichwort 'H2.03' -> Einsatzstichwort H2, Stufe 03; Brandsicherheitswache -> S1 / 00.",
         "• Stärke = Gesamtstärke je Fahrzeug aus dem Bericht; Zeiten mit Sekunden (Anzeige hh:mm).",
         "• Personen Gerätehaus = Anwesende laut Liste minus Besatzung der erfassten Fahrzeuge.",
-        "• Einheitsführung = Person mit Funktion 'Einheitsführer'; fehlt diese, der anwesende Einsatzleiter.",
+        "• Einheitsführung = Person mit Funktion 'Einheitsführer'; fehlt diese, der Einsatzleiter.",
         "• Wochenende/Feiertag = Sa/So oder gesetzlicher Feiertag in Rheinland-Pfalz.",
         *substitutes,
         "• Grau hinterlegte Zellen enthalten Formeln wie in der Einsatzübersicht.",

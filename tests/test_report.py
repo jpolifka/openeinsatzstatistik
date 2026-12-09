@@ -74,6 +74,16 @@ def test_fire_watch_and_missing_unit_leader():
     assert not any("Einheitsführer" in w for w in r["warnings"])
 
 
+def test_commander_used_even_if_not_attending():
+    base = FULL.replace("Einheitsführer", "Gruppenführer")
+    r = read(base.replace("Einsatzleiter: Max Muster", "Einsatzleiter: Erika Fremd"), LEFT)
+    assert r["unit_leader"] == "E. Fremd"
+    assert not any("Einheitsführer" in w for w in r["warnings"])
+    r = read(base.replace("Einsatzleiter: Max Muster\n", ""), LEFT)
+    assert r["unit_leader"] == ""
+    assert any("Kein Einheitsführer" in w for w in r["warnings"])
+
+
 def test_number_from_other_spelling_or_filename():
     r = read(FULL.replace("17/25", "17-25"), LEFT.replace("17/25", "17-25"))
     assert r["number"] == 17 and r["warnings"] == []
