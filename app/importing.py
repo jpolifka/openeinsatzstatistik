@@ -437,6 +437,8 @@ def preview_json(r, tenant, a):
         incident, existing = report.preview(con, r, numbered=tenant.config.numbering != "by_date")
         result = incident_json(incident, store.LeaderNames(con), tenant, cfg=cfg)
     r["_existing_id"] = existing["id"] if existing else None
+    if existing and tenant.config.numbering == "by_date":
+        result["number"] = existing["number"]      # erfasst ist die von der App vergebene Nr., nicht die des Berichts
     result["tenant_name"] = tenant.name
     result["new_vehicles"] = r.get("new_vehicles", [])
     result["reported_as"] = r["reported_as"]

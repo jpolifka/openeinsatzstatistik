@@ -379,6 +379,8 @@ def differences(stored, incoming, cfg):
             diffs.append({"field": label, "stored": old, "report": new, "kept": kept})
 
     for name, label in COMPARED_FIELDS.items():
+        if name == "number" and cfg.numbering == "by_date":
+            continue                    # die App vergibt die Nr. selbst, die Nr. des Berichts sagt nichts
         compare(label, name, stored.get(name), incoming.get(name), name in manual)
     for call_sign in sorted(set(cfg.vehicles) | set(stored["vehicles"]) | set(incoming["vehicles"])):
         old, new = stored["vehicles"].get(call_sign) or {}, incoming["vehicles"].get(call_sign) or {}

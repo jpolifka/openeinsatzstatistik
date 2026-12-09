@@ -8,6 +8,7 @@ const CHANGELOG = [
   {
     date: "2026-12-09",
     items: [
+      "<b>Einlesen bei Nummerierung nach Datum:</b> Die Nr. aus dem Bericht gilt beim erneuten Einlesen nicht mehr als Abweichung, und ein bereits erfasster Einsatz wird mit seiner von der App vergebenen Nr. angezeigt.",
       "<b>Einlesen:</b> Ist derselbe Bericht (gleiche BKS-Berichts-ID) mehrfach im Stapel, wird er nur einmal übernommen; die weiteren Dateien meldet die App als übersprungen. FEZ-Berichte werden als solche benannt.",
       "<b>Einlesen:</b> Steht im Bericht kein Einheitsführer, wird der Einsatzleiter ohne Prüfhinweis als Einheitsführung eingetragen – auch wenn er in der Anwesenheit fehlt. Der Hinweis erscheint nur noch, wenn der Bericht keinen von beiden nennt.",
       "<b>Hinweise:</b> Über dem Hinweisfeld schließt <b>Alle erledigen</b> alle offenen Hinweise auf einmal – praktisch nach einem großen Import. Bereitliegende Berichte zur Übernahme bleiben erhalten.",
