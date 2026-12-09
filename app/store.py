@@ -221,7 +221,8 @@ def _check_unique(con, f, incident_id=None):
         row = con.execute("SELECT id, number, year FROM incident WHERE bks_report_id = ?", (f["bks_report_id"],)).fetchone()
         if row and row["id"] != incident_id:
             raise DuplicateIncident(row["number"], row["year"], f"Der Bericht {f['bks_report_id']} ist schon als "
-                                    f"Einsatz Nr. {row['number']}/{row['year']} erfasst.")
+                                    f"Einsatz Nr. {row['number']}/{row['year']} erfasst. Bitte den Bericht erneut "
+                                    "einlesen – dann wird er als Aktualisierung angeboten.")
 
 
 def next_number(con, year):

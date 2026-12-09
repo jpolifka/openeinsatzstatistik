@@ -304,6 +304,7 @@ def read_files(files, tenants, email=None, progress=None):
     Pfad)] (Spool.files). Mehrere Dateien gleichzeitig (parser_worker.WORKERS), Ergebnisse in der Reihenfolge der
     Dateien; progress() je Datei."""
     reports, errors, notes = [], [], []
+    seen = {}                                    # (Wehr, BKS-Bericht) -> Datei: derselbe Bericht zweimal im Stapel
     keep_for_debug(files)
     deadline = time.monotonic() + MAX_PARSE_SECONDS
 
@@ -341,6 +342,12 @@ def read_files(files, tenants, email=None, progress=None):
             errors.append({"file": filename, "message": message})
             continue
         if tenant:
+            key = (tenant.slug, r.get("bks_report_id"))
+            if r.get("bks_report_id") and key in seen:
+                notes.append({"file": filename, "message": f"Bericht {r['bks_report_id']} ist in diesem Stapel schon in "
+                                                           f"{seen[key]} enthalten – übersprungen."})
+                continue
+            seen[key] = filename
             reports.append((r, tenant))
             continue
         r.update(filename=filename, _action="master")

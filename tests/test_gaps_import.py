@@ -306,3 +306,17 @@ def test_read_reports_failed_process_start(monkeypatch):
     monkeypatch.setattr(parser_worker.multiprocessing, "get_context", lambda name: Context)
     with pytest.raises(ValueError, match="Verarbeitungsgrenzen"):
         parser_worker.read("xlsx", "egal")
+
+
+def test_same_bks_report_twice_in_one_batch_is_read_once(monkeypatch, tmp_path):
+    tenant = SimpleNamespace(slug="wehr-a1")
+    reports = {"a.pdf": {"bks_report_id": "1469818"}, "b.pdf": {"bks_report_id": "1469818"},
+               "c.pdf": {"bks_report_id": "7"}}
+    monkeypatch.setattr(importing, "_read_report", lambda path, name, tenants: (dict(reports[name]), tenant))
+    files = []
+    for name in reports:
+        (tmp_path / name).write_bytes(b"x")
+        files.append((name, str(tmp_path / name)))
+    read, errors, notes = importing.read_files(files, [tenant], None)
+    assert [r["bks_report_id"] for r, _ in read] == ["1469818", "7"]
+    assert notes == [{"file": "b.pdf", "message": "Bericht 1469818 ist in diesem Stapel schon in a.pdf enthalten – übersprungen."}]

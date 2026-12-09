@@ -240,7 +240,8 @@ async function acceptReport(i) {
     // Die Karte bleibt mit den Eingaben stehen; der Fehler erscheint an ihr und nennt den Bericht
     r.open = true;                                       // der Fehler steht in der geöffneten Karte
     r.failure = { title: `Einsatz ${r.number ?? ""}${r.number ? "/" + r.year : ""} (${r.filename}) wurde nicht übernommen.`,
-      text: `${esc(err.message)} Ihre Eingaben bleiben erhalten. Bitte erneut „${r.existing ? "Aktualisieren" : "In Statistik übernehmen"}“ wählen.` };
+      text: /erneut einlesen/.test(err.message) ? esc(err.message)
+        : `${esc(err.message)} Ihre Eingaben bleiben erhalten. Bitte erneut „${r.existing ? "Aktualisieren" : "In Statistik übernehmen"}“ wählen.` };
   } finally {
     acceptingReports--;
   }
