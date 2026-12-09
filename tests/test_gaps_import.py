@@ -157,7 +157,7 @@ def test_unknown_unit_is_skipped_and_unmatched_report_is_an_error(vg, tmp_path, 
     path = tmp_path / "fez.pdf"
     path.write_bytes(b"x")
     two = [_tenant("wehr-a1"), _tenant("wehr-a3")]
-    with pytest.raises(importing.Skipped, match="gehört zu keiner"):
+    with pytest.raises(importing.Skipped, match="FEZ-Bericht"):
         importing._read_report(str(path), "fez.pdf", two)
     text, left, right = TEXTS["a1.pdf"]
     monkeypatch.setattr(pdf_report, "extract_text", lambda p: (
