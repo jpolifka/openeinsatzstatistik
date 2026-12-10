@@ -166,6 +166,14 @@ def _owner(head, tenants):
     return next((t for t in tenancy.vg_tenants(tenants[0].vg_id) if t.config.unit_marker == head["unit"]), None)
 
 
+def _skipped(head, scope):
+    """Meldung für einen übersprungenen Bericht; FEZ-Berichte werden als solche benannt."""
+    label = report.unit_label(head)
+    if report.is_control_center_report(head):
+        return f"FEZ-Bericht ({label}) – wird nicht erfasst, übersprungen."
+    return f"Bericht der Einheit {label} – gehört nicht zu {scope}, übersprungen."
+
+
 def _read_report(path, filename, tenants):
     """Bericht (PDF oder Excel-Export) lesen -> (bericht, wehr); wehr=None beim Stammdatensatz.
 
@@ -181,8 +189,7 @@ def _read_report(path, filename, tenants):
             owner = _owner(head, tenants)
             if owner:
                 raise Forward(owner, head)
-            raise Skipped(f"Bericht der Einheit {report.unit_label(head)} – gehört nicht zu {tenants[0].name}, "
-                          "übersprungen.")
+            raise Skipped(_skipped(head, tenants[0].name))
         return report.read(parse, cfg), tenants[0]
     by_slug = {t.slug: t for t in tenants}
     slug, how = report.match_tenant(parse, [(t.slug, t.config) for t in tenants])
@@ -191,8 +198,7 @@ def _read_report(path, filename, tenants):
         if owner:
             raise Forward(owner, head)
         if head["unit"]:
-            raise Skipped(f"Bericht der Einheit {report.unit_label(head)} – gehört zu keiner der ausgewählten "
-                          "Wehren, übersprungen.")
+            raise Skipped(_skipped(head, "den ausgewählten Wehren"))
         raise ValueError("Der Bericht passt zu keiner der ausgewählten Wehren (Einheit und Fahrzeuge unbekannt).")
     r = report.read(parse, by_slug[slug].config)
     if how == "vehicles":
@@ -298,6 +304,7 @@ def read_files(files, tenants, email=None, progress=None):
     Pfad)] (Spool.files). Mehrere Dateien gleichzeitig (parser_worker.WORKERS), Ergebnisse in der Reihenfolge der
     Dateien; progress() je Datei."""
     reports, errors, notes = [], [], []
+    seen = {}                                    # (Wehr, BKS-Bericht) -> Datei: derselbe Bericht zweimal im Stapel
     keep_for_debug(files)
     deadline = time.monotonic() + MAX_PARSE_SECONDS
 
@@ -335,6 +342,12 @@ def read_files(files, tenants, email=None, progress=None):
             errors.append({"file": filename, "message": message})
             continue
         if tenant:
+            key = (tenant.slug, r.get("bks_report_id"))
+            if r.get("bks_report_id") and key in seen:
+                notes.append({"file": filename, "message": f"Bericht {r['bks_report_id']} ist in diesem Stapel schon in "
+                                                           f"{seen[key]} enthalten – übersprungen."})
+                continue
+            seen[key] = filename
             reports.append((r, tenant))
             continue
         r.update(filename=filename, _action="master")
@@ -424,6 +437,8 @@ def preview_json(r, tenant, a):
         incident, existing = report.preview(con, r, numbered=tenant.config.numbering != "by_date")
         result = incident_json(incident, store.LeaderNames(con), tenant, cfg=cfg)
     r["_existing_id"] = existing["id"] if existing else None
+    if existing and tenant.config.numbering == "by_date":
+        result["number"] = existing["number"]      # erfasst ist die von der App vergebene Nr., nicht die des Berichts
     result["tenant_name"] = tenant.name
     result["new_vehicles"] = r.get("new_vehicles", [])
     result["reported_as"] = r["reported_as"]

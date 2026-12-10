@@ -80,6 +80,12 @@ def unit_label(report):
     return f"{report['unit']}{name}" if report.get("unit") else "unbekannte Einheit"
 
 
+def is_control_center_report(report):
+    """Bericht einer FEZ-Einheit, z. B. "FW NR#.ABC 00 (FEZ VG)": Einheit 00 oder FEZ im Namen."""
+    return bool(report.get("unit")) and (
+        bool(re.search(r"\bFEZ\b", report.get("unit_name") or "", re.I)) or bool(re.search(r" 00$", report["unit"])))
+
+
 # ---------------------------------------------------------------- Einsatz-Nr.
 def complete_number(report):
     """Einsatz-Nr. ergänzen, wenn das Feld fehlt oder anders geschrieben ist.
@@ -187,17 +193,15 @@ def _description(report):
 
 
 def _unit_leader(report):
-    """Person mit Funktion Einheitsführer; ersatzweise der Einsatzleiter, wenn er anwesend war."""
+    """Person mit Funktion Einheitsführer; ersatzweise der Einsatzleiter (auch ohne Eintrag in der Anwesenheit)."""
     leaders = [p for p in report["people"] if "Einheitsführer" in p["role"]]
     if leaders:
         return short_name(leaders[0]["first_name"], leaders[0]["last_name"])
     commander = report["incident_commander"].split()
-    present = len(commander) >= 2 and any(
-        normalize(p["last_name"]) == normalize(commander[-1]) and normalize(p["first_name"]) == normalize(commander[0])
-        for p in report["people"])
-    report["warnings"].append("Kein Einheitsführer im Bericht – " + (
-        "Einsatzleiter eingetragen, bitte prüfen" if present else "Einheitsführung bitte manuell eintragen"))
-    return short_name(commander[0], commander[-1]) if present else ""
+    if len(commander) >= 2:
+        return short_name(commander[0], commander[-1])
+    report["warnings"].append("Kein Einheitsführer im Bericht – Einheitsführung bitte manuell eintragen")
+    return ""
 
 
 def _station_staff(report):
@@ -375,6 +379,8 @@ def differences(stored, incoming, cfg):
             diffs.append({"field": label, "stored": old, "report": new, "kept": kept})
 
     for name, label in COMPARED_FIELDS.items():
+        if name == "number" and cfg.numbering == "by_date":
+            continue                    # die App vergibt die Nr. selbst, die Nr. des Berichts sagt nichts
         compare(label, name, stored.get(name), incoming.get(name), name in manual)
     for call_sign in sorted(set(cfg.vehicles) | set(stored["vehicles"]) | set(incoming["vehicles"])):
         old, new = stored["vehicles"].get(call_sign) or {}, incoming["vehicles"].get(call_sign) or {}

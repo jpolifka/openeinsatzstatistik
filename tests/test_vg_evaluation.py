@@ -220,4 +220,4 @@ def test_single_tenant_skips_report_of_other_unit(make_client, monkeypatch):
     monkeypatch.setattr(pdf_report, "extract_text", lambda path: texts[path.rsplit("/", 1)[-1]])
     data = client.post("/api/reports", files=[("pdfs", ("fez.pdf", b"x", "application/pdf"))]).json()
     assert data["reports"] == [] and data["errors"] == []
-    assert "gehört nicht zu Wehr wehr-a1" in data["notes"][0]["message"]
+    assert "FEZ-Bericht" in data["notes"][0]["message"]

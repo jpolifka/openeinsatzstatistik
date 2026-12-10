@@ -8,7 +8,7 @@ import pytest
 from app import db, importing, store, tenancy
 from app.api import common as api_common
 from conftest import CFG, make_tenant
-from test_xlsx_report import make_workbook
+from test_xlsx_report import MAIN_ROW, make_workbook
 
 
 @pytest.fixture
@@ -151,7 +151,8 @@ def test_cancelled_preview_cannot_be_accepted(client):
 def test_reports_read_in_background(client):
     """Viele Berichte: Upload antwortet sofort, Fortschritt und Ergebnis über den Job (kein Proxy-Timeout)."""
     import time
-    files = [("pdfs", (f"test{i}.xlsx", make_workbook())) for i in range(3)]
+    files = [("pdfs", (f"test{i}.xlsx", make_workbook(main_rows=[(str(9100000 + i),) + MAIN_ROW[1:]])))
+             for i in range(3)]
     started = client.post("/api/reports?background=true", files=files)
     assert started.status_code == 202 and started.json()["total"] == 3
     job = started.json()["job"]

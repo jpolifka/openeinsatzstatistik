@@ -157,7 +157,7 @@ def test_unknown_unit_is_skipped_and_unmatched_report_is_an_error(vg, tmp_path, 
     path = tmp_path / "fez.pdf"
     path.write_bytes(b"x")
     two = [_tenant("wehr-a1"), _tenant("wehr-a3")]
-    with pytest.raises(importing.Skipped, match="gehört zu keiner"):
+    with pytest.raises(importing.Skipped, match="FEZ-Bericht"):
         importing._read_report(str(path), "fez.pdf", two)
     text, left, right = TEXTS["a1.pdf"]
     monkeypatch.setattr(pdf_report, "extract_text", lambda p: (
@@ -306,3 +306,17 @@ def test_read_reports_failed_process_start(monkeypatch):
     monkeypatch.setattr(parser_worker.multiprocessing, "get_context", lambda name: Context)
     with pytest.raises(ValueError, match="Verarbeitungsgrenzen"):
         parser_worker.read("xlsx", "egal")
+
+
+def test_same_bks_report_twice_in_one_batch_is_read_once(monkeypatch, tmp_path):
+    tenant = SimpleNamespace(slug="wehr-a1")
+    reports = {"a.pdf": {"bks_report_id": "1469818"}, "b.pdf": {"bks_report_id": "1469818"},
+               "c.pdf": {"bks_report_id": "7"}}
+    monkeypatch.setattr(importing, "_read_report", lambda path, name, tenants: (dict(reports[name]), tenant))
+    files = []
+    for name in reports:
+        (tmp_path / name).write_bytes(b"x")
+        files.append((name, str(tmp_path / name)))
+    read, errors, notes = importing.read_files(files, [tenant], None)
+    assert [r["bks_report_id"] for r, _ in read] == ["1469818", "7"]
+    assert notes == [{"file": "b.pdf", "message": "Bericht 1469818 ist in diesem Stapel schon in a.pdf enthalten – übersprungen."}]

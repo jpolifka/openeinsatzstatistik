@@ -19,9 +19,10 @@ def _call_sign_pattern(unit_prefix):
 
 
 def _parse_keyword(text, report):
-    m = re.match(r"([A-Z])(\d)\.(\d\d)", text)
+    # Auch „D01.02“ (führende Null der Stufe) ist „D1“ / „02“; Zahlen mit einer Ziffer werden auf zwei aufgefüllt
+    m = re.match(r"\s*([A-Za-z])0*(\d)\.(\d{1,2})(?!\d)", text)
     if m:
-        return m.group(1) + m.group(2), m.group(3)
+        return m.group(1).upper() + m.group(2), m.group(3).zfill(2)
     if "sicherheitswache" in text.lower():
         return "S1", "00"
     report["warnings"].append(f"Stichwort '{text}' nicht erkannt")

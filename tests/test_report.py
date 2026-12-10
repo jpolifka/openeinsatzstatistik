@@ -71,6 +71,16 @@ def test_fire_watch_and_missing_unit_leader():
     assert (r["keyword"], r["subcode"]) == ("S1", "00")
     assert r["description"].startswith("BSW / ")
     assert r["unit_leader"] == "M. Muster"                           # Einsatzleiter ist anwesend
+    assert not any("Einheitsführer" in w for w in r["warnings"])
+
+
+def test_commander_used_even_if_not_attending():
+    base = FULL.replace("Einheitsführer", "Gruppenführer")
+    r = read(base.replace("Einsatzleiter: Max Muster", "Einsatzleiter: Erika Fremd"), LEFT)
+    assert r["unit_leader"] == "E. Fremd"
+    assert not any("Einheitsführer" in w for w in r["warnings"])
+    r = read(base.replace("Einsatzleiter: Max Muster\n", ""), LEFT)
+    assert r["unit_leader"] == ""
     assert any("Kein Einheitsführer" in w for w in r["warnings"])
 
 
@@ -187,3 +197,34 @@ def test_keep_recorded_protects_manual_and_empty_values():
     fields = {"unit_leader": None, "tactic": "Außenangriff", "place": "Neu", "description": "Bericht"}
     assert report.keep_recorded(fields, original, set()) == {"tactic": "Außenangriff", "place": "Neu"}
     assert report.keep_recorded(fields, original, {"description"})["description"] == "Bericht"
+
+
+def test_control_center_report_is_recognized():
+    fez = {"unit": "FW NR#.ABC 00", "unit_name": "FEZ VG"}
+    assert report.is_control_center_report(fez)
+    assert report.is_control_center_report({"unit": "FW NR#.ABC 01", "unit_name": "FEZ Süd"})
+    assert not report.is_control_center_report({"unit": "FW NR#.ABC 02", "unit_name": "Musterstadt"})
+    assert not report.is_control_center_report({"unit": None, "unit_name": None})
+
+
+def test_number_is_no_difference_with_numbering_by_date(con):
+    import dataclasses
+    r = read()
+    r["bks_report_id"] = "4711"
+    incident_id = report.save(con, r, {**report.to_fields(r), "number": 11})
+    stored = store.load_incident(con, incident_id)
+    incident, existing = report.preview(con, r, numbered=False)
+    assert existing["id"] == incident_id and incident["number"] != stored["number"]
+    assert [d["field"] for d in report.differences(existing, incident, CFG)] == ["Nr."]
+    by_date = dataclasses.replace(CFG, numbering="by_date")
+    assert report.differences(existing, incident, by_date) == []
+
+
+def test_keyword_with_leading_zero_is_recognized():
+    from app.bks_common import _parse_keyword
+    for text, expected in (("D01.02 Alarmierung durch: Leitstelle", ("D1", "02")), ("D1.02", ("D1", "02")),
+                           ("B2.07", ("B2", "07")), ("h01.3", ("H1", "03"))):
+        warnings = {"warnings": []}
+        assert _parse_keyword(text, warnings) == expected and not warnings["warnings"]
+    warnings = {"warnings": []}
+    assert _parse_keyword("Blah", warnings) == ("Blah", "") and warnings["warnings"]
