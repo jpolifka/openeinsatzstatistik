@@ -11,14 +11,14 @@ import re
 import pdfplumber
 
 from app.bks_common import (COUNTY, KINDS, PERSON_VEHICLE, SHORT_CALL_SIGN, TACTICS, _call_sign_pattern, _parse_keyword,
-                            clean_alarm_system, parse_number)
+                            canonical_vehicle_name, clean_alarm_system, parse_number)
 
 # Seite 1 ist zweispaltig; manche Felder sind nur im linken oder rechten Teil eindeutig
 COLUMN_SPLIT = 0.495
 TIMESTAMP = r"(\d\d\.\d\d\.\d\d \d\d:\d\d:\d\d)"
 # Fahrzeugzeile: Funkrufname (alles vor der Stärke, z. B. „FL NR#.ABC 02/45-01“, „RP WW 01/23-06“,
 # „H CH 23“; Zeilen ohne Namen wie „- 0 / 0 …“ nicht), Stärke „0 / 1 / 5 / 6 / 2“, dann die Zeiten
-VEHICLE_ROW = re.compile(r"^([A-Z].*?)\s+(\d+) / (\d+) / (\d+) / (\d+) / (\d+)\s+(.*)$")
+VEHICLE_ROW = re.compile(r"^([A-Za-z0-9].*?)\s+(\d+) / (\d+) / (\d+) / (\d+) / (\d+)\s+(.*)$")
 VEHICLE_VALUES = re.compile(TIMESTAMP + r"\d?|(?<!\S)(-)(?!\S)|\b(Ja|Nein)\b")
 DISPATCH_NUMBER = re.compile(r"Einsatznummer Leitstelle:\s*(\d+)")
 # Kopfzeile mit der berichtenden Einheit, z. B. "FW NR#.ABC 02 Musterstadt Alarmierung: …";
@@ -84,9 +84,10 @@ def _parse_vehicles(text, report, unit_prefix):
             report["warnings"].append(f"Fahrzeugzeile unvollständig: {line[:60]}")
             values += ["-"] * (6 - len(values))
         alerted, departed, arrived, deployed, _returned, finished = values[:6]
-        call_sign = own_call_sign.search(m.group(1))
+        name = canonical_vehicle_name(m.group(1), unit_prefix)
+        call_sign = own_call_sign.search(name)
         vehicles.append({
-            "name": m.group(1), "call_sign": call_sign.group(1) if call_sign else None,
+            "name": name, "call_sign": call_sign.group(1) if call_sign else None,
             "crew": int(m.group(5)), "respiratory": int(m.group(6)),
             "deployed": {"Ja": 1, "Nein": 0}.get(deployed),
             "alerted": _timestamp(alerted), "departed": _timestamp(departed),

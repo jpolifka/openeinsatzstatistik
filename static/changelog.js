@@ -6,6 +6,16 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-10",
+    items: [
+      "<b>Einlesen:</b> Fahrzeuge, die im Bericht von Hand erfasst wurden (nur „01/11-01“, klein geschrieben oder ohne „#“), werden jetzt als eigene Fahrzeuge erkannt. Damit kommen Einsatzbeginn, -ende und Ausrückzeiten auch aus diesen Berichten.",
+      "<b>Einlesen:</b> Fehlt die Alarmzeit der Fahrzeuge, liegt der Einsatzbeginn nie nach dem ersten Ausrücken. Liegt das Ende trotzdem vor dem Beginn (Datumsfehler im Bericht), bleibt das Ende leer und der Bericht lässt sich übernehmen; das Ende wird dann von Hand eingetragen.",
+      "<b>Einlesen:</b> Stichworte wie „D 01.02“ (mit Leerzeichen) und Grundstufen wie „B1“, „H1“ oder „W1“ werden erkannt.",
+      "<b>Einlesen:</b> Steht dieselbe Person mehrfach in der Anwesenheitsliste (zwei Funktionen), wird sie einmal mit allen Funktionen übernommen; ein Hinweis zeigt das an.",
+      "<b>Erneutes Einlesen:</b> Frei formulierte Stichworte (Groß-/Kleinschreibung) und die Beschreibung (führendes Leerzeichen) werden nicht mehr als Abweichung gemeldet.",
+    ],
+  },
+  {
     date: "2026-12-09",
     items: [
       "<b>Einlesen:</b> Stichworte mit führender Null wie „D01.02“ werden als D1 / Stufe 02 erkannt.",

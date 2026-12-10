@@ -21,7 +21,7 @@ from app.incident_schema import OPTIONAL_TIMES
 from app.holidays import is_weekend_or_holiday
 from app.names import normalize, short_name
 from app.timeutil import parse_iso, time_text, to_iso, year_of
-from app.bks_common import _call_sign_pattern
+from app.bks_common import _call_sign_pattern, canonical_vehicle_name
 
 MAX_DURATION_HOURS = 24
 
@@ -39,6 +39,7 @@ def parser(path, filename):
         result = copy.deepcopy(parsed)
         pattern = _call_sign_pattern(unit_prefix)
         for vehicle in result["vehicles"]:
+            vehicle["name"] = canonical_vehicle_name(vehicle["name"], unit_prefix)
             match = pattern.search(vehicle["name"])
             vehicle["call_sign"] = match.group(1) if match else None
         return result
@@ -168,7 +169,12 @@ def _start_and_end(report, cfg):
     own = [v for v in report["vehicles"] if _is_own(v, cfg)] or [v for v in report["vehicles"] if v["call_sign"]]
     alarms = [v["alerted"] for v in own if v["alerted"]] or \
              [v["alerted"] for v in report["slots"].values() if v["alerted"]]
-    start = min(alarms) if alarms else report["first_alarm"]
+    if alarms:
+        start = min(alarms)
+    else:
+        # Ohne Alarmzeit der Fahrzeuge zählt die Alarmierung der ersten Einheit, aber nie nach dem ersten Ausrücken
+        known = [report["first_alarm"]] * bool(report["first_alarm"]) + [v["departed"] for v in own if v["departed"]]
+        start = min(known) if known else None
     ends = [v["finished"] for v in report["vehicles"]
             if v["finished"] and (v["call_sign"] or cfg.is_control_center(v["name"]))]
     return start, (max(ends) if ends else None)
@@ -189,7 +195,7 @@ def _description(report):
     target = report["building"] or report["street"]
     detail = re.sub(r"^(WH|HG|AH)\s+", "", target) if report["building"] else target
     reported = "BSW" if domain.is_fire_watch(report["keyword"], report["subcode"]) else report["reported_as"]
-    return f"{reported} / {detail}" if detail else reported
+    return f"{reported} / {detail}".strip() if detail else reported
 
 
 def _unit_leader(report):
@@ -210,8 +216,31 @@ def _station_staff(report):
     return max(0, present - sum(v["crew"] for v in report["slots"].values()))
 
 
+def _merge_duplicate_people(report):
+    """Dieselbe Person mehrfach in der Anwesenheitsliste (z. B. zwei Funktionen): eine Zeile mit allen Funktionen.
+
+    Die Datenbank führt je Einsatz eine Zeile je Person; sonst fiele eine Funktion still weg und der Abgleich
+    meldete bei jedem erneuten Einlesen eine Abweichung."""
+    merged = {}
+    for person in report["people"]:
+        key = (normalize(person["last_name"]), normalize(person["first_name"]))
+        first = merged.setdefault(key, person)
+        if first is person:
+            continue
+        roles = [r for r in (first["role"], person["role"]) if r]
+        first["role"] = ", ".join(dict.fromkeys(roles))
+        first["vehicle"] = first.get("vehicle") or person.get("vehicle")
+        first["vehicle_name"] = first.get("vehicle_name") or person.get("vehicle_name")
+        first["agt"] = bool(first.get("agt") or person.get("agt"))
+        first["agt_min"] = max(first.get("agt_min") or 0, person.get("agt_min") or 0)
+    if len(merged) < len(report["people"]):
+        report["people"] = list(merged.values())
+        report["warnings"].append("Eine Person steht mehrfach in der Anwesenheitsliste – Funktionen zusammengeführt")
+
+
 def derive(report, cfg):
     """Felder der Einsatzübersicht aus dem gelesenen Bericht ableiten."""
+    _merge_duplicate_people(report)
     report["slots"] = assign_vehicles(report, cfg)
     report["started_at"], report["ended_at"] = _start_and_end(report, cfg)
     if not report["started_at"]:
@@ -234,7 +263,10 @@ def check_plausibility(report, cfg=None):
     start, end = report["started_at"], report["ended_at"]
     if start and end:
         if end < start:
-            report["warnings"].append("Einsatzende liegt vor Einsatzbeginn – Datum im Bericht prüfen")
+            # Das Ende bleibt leer (nicht abgelehnt beim Übernehmen): welches der beiden Daten falsch ist, weiß nur der Bericht
+            report["warnings"].append("Einsatzende liegt vor Einsatzbeginn – Datum im Bericht prüfen, "
+                                      "das Ende wurde nicht übernommen")
+            report["ended_at"] = None
         elif end - start > dt.timedelta(hours=MAX_DURATION_HOURS):
             report["warnings"].append(f"Einsatzdauer über {MAX_DURATION_HOURS} Stunden – bitte prüfen")
     if not report["people"]:
@@ -375,6 +407,8 @@ def differences(stored, incoming, cfg):
     def compare(label, name, old, new, by_hand=False):
         kept = by_hand or (new in (None, "") and old not in (None, ""))   # beim Aktualisieren bleibt der erfasste Wert
         old, new = _display(name, old), _display(name, new)
+        if name == "keyword":
+            old, new = old.upper(), new.upper()       # die App speichert Stichworte in Großbuchstaben
         if old != new:
             diffs.append({"field": label, "stored": old, "report": new, "kept": kept})
 

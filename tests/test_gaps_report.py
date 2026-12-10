@@ -20,7 +20,7 @@ def test_town_is_used_when_district_is_unknown():
 def test_missing_times_are_reported():
     r = read()
     for v in r["vehicles"]:
-        v["alerted"], v["finished"] = None, None
+        v["alerted"], v["departed"], v["finished"] = None, None, None
     r["first_alarm"] = None
     report.derive(r, CFG)
     assert r["started_at"] is None and r["ended_at"] is None
