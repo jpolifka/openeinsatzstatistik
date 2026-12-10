@@ -11,6 +11,24 @@ COUNTY = r"[A-ZÄÖÜ]{1,3}#?"
 UNIT_ID = re.compile(r"^(" + COUNTY + r")\.[A-ZÄÖÜ0-9]{1,10}$")
 SHORT_CALL_SIGN = re.compile(r"(\d\d/\d\d)-\d\d$")
 
+_SHORT_TAIL = re.compile(r"(\d\d)/(\d\d)[-/](\d\d)$")
+
+
+def _squash(text):
+    return re.sub(r"[^0-9a-zäöü]", "", text.lower())
+
+
+def canonical_vehicle_name(name, unit_prefix):
+    """Funkrufname der eigenen Einheit in der Schreibweise des BKS („FL NR#.ABC 02/45-01“).
+
+    Von Hand erfasste Berichte nennen das Fahrzeug nur „02/45-01“, klein geschrieben („fL NR#.ABC …“) oder ohne
+    „#“/„.“ („FL NR ABC 02/45/01“). Fahrzeuge anderer Einheiten und ohne Kurzname bleiben unverändert."""
+    m = _SHORT_TAIL.search(name)
+    if not m or not unit_prefix or _squash(name[:m.start()]) not in ("", _squash(unit_prefix)):
+        return name
+    return f"{unit_prefix}{m.group(1)}/{m.group(2)}-{m.group(3)}"
+
+
 @functools.lru_cache(maxsize=32)
 def _call_sign_pattern(unit_prefix):
     """Funkrufname eines Fahrzeugs der Einheit, z. B. "FL NR#.ABC 02/45-01" -> 02/45."""
@@ -19,10 +37,15 @@ def _call_sign_pattern(unit_prefix):
 
 
 def _parse_keyword(text, report):
-    # Auch „D01.02“ (führende Null der Stufe) ist „D1“ / „02“; Zahlen mit einer Ziffer werden auf zwei aufgefüllt
-    m = re.match(r"\s*([A-Za-z])0*(\d)\.(\d{1,2})(?!\d)", text)
+    # Auch „D01.02“ (führende Null der Stufe) und „D 01.02“ (Leerzeichen) sind „D1“ / „02“; Zahlen mit einer
+    # Ziffer werden auf zwei aufgefüllt
+    m = re.match(r"\s*([A-Za-z])\s?0*(\d)\.(\d{1,2})(?!\d)", text)
     if m:
         return m.group(1).upper() + m.group(2), m.group(3).zfill(2)
+    # Grundstufe ohne Unterstufe („B1“, „H1“): steht so im Stichwortkatalog
+    m = re.match(r"\s*([A-Za-z])(\d)(?=\s|$)", text)
+    if m:
+        return m.group(1).upper() + m.group(2), ""
     if "sicherheitswache" in text.lower():
         return "S1", "00"
     report["warnings"].append(f"Stichwort '{text}' nicht erkannt")
