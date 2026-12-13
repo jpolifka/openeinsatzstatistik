@@ -140,3 +140,19 @@ def test_two_control_centers_are_recognised():
     assert cfg.control_centers == ("FL NR#.LIN", "FL NR#.NAC")
     assert cfg.is_control_center("FL NR#.NAC") and not cfg.is_control_center("FL NR#.XYZ")
     assert dataclasses.replace(cfg, control_center_2="").control_centers == ("FL NR#.LIN",)
+
+
+def test_empty_attendance_is_no_warning_when_updating_a_recorded_incident(make_client):
+    """Aktualisieren: Liefert der Bericht keine Anwesenden, bleibt die erfasste Liste – kein Prüfhinweis."""
+    make_tenant("wehr-a1")
+    make_client()
+    a = tenancy.access_for(None)
+    r = _read()
+    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
+        report.save(con, r, report.to_fields(r))
+    r = _read()
+    r["people"] = []
+    report.check_plausibility(r, CFG)
+    assert "Anwesenheitsliste leer" in r["warnings"]
+    data = importing.preview_json(r, a.selected, a)
+    assert data["existing"] and "Anwesenheitsliste leer" not in data["warnings"]

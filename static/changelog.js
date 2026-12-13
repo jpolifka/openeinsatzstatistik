@@ -6,6 +6,12 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-13",
+    items: [
+      "<b>Erneutes Einlesen:</b> Enthält der Bericht keine Anwesenheitsliste, ist das beim Aktualisieren eines erfassten Einsatzes kein Prüfhinweis mehr – die erfasste Anwesenheit bleibt, wie sie ist.",
+    ],
+  },
+  {
     date: "2026-12-10",
     items: [
       "<b>Einlesen:</b> Fahrzeuge, die im Bericht von Hand erfasst wurden (nur „01/11-01“, klein geschrieben oder ohne „#“), werden jetzt als eigene Fahrzeuge erkannt. Damit kommen Einsatzbeginn, -ende und Ausrückzeiten auch aus diesen Berichten.",
