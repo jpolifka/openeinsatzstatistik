@@ -28,7 +28,7 @@ def test_member_found_by_stored_name_is_reused(con):
 
 
 def test_renumber_ignores_missing_year(con):
-    assert store.renumber(con, None) is None
+    assert store.renumber(con, None) == []
 
 
 def test_leader_names(con):

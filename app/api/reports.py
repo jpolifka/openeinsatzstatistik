@@ -155,9 +155,11 @@ def _accept_report(acceptance, a, r, slug):
             raise HTTPException(409, str(e))
         except store.StaleIncident as e:
             raise HTTPException(409, str(e))
+        renumbered = []
         if by_date:
             for y in {year, old_year} - {None}:
-                store.renumber(con, y)
+                renumbered += store.renumber(con, y)
+            renumbered = [i for i in renumbered if i != incident_id]
         store.delete_pending(con, r.get("pending_id"), r.get("bks_report_id"))
         job_id = import_queue.enqueue(con, incident_id, r, a, tenant, bool(update_id))
     processed = import_queue.process(tenant, job_id, importing.after_import)
@@ -167,6 +169,11 @@ def _accept_report(acceptance, a, r, slug):
     with tenant.connection() as con:
         result = incident_json(store.load_incident(con, incident_id), store.LeaderNames(con), tenant)
         result["postprocessing_pending"] = not processed
+        # Umnummerierte Einsätze haben eine höhere Revision: die Oberfläche gleicht damit die übrigen Vorschauen
+        # ab, deren Aktualisierung sonst an der Revision scheitern würde (nur Nummer geändert, nicht der Inhalt)
+        result["renumbered"] = [{"id": incident_key(tenant, i), "revision": rev} for i, rev in
+                                con.execute(f"SELECT id, revision FROM incident WHERE id IN ({','.join('?' * len(renumbered))})",
+                                            renumbered).fetchall()] if renumbered else []
         return result
 
 

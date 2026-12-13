@@ -7,6 +7,13 @@
 const CHANGELOG = [
   {
     date: "2026-12-13",
+    version: "2026-12-13.2",
+    items: [
+      "<b>Viele Berichte nacheinander übernehmen:</b> Bei der Nummerierung nach Datum verschieben sich beim Übernehmen die Nummern anderer Einsätze. Die übrigen Berichte im Einlesefenster meldeten danach fälschlich „Der Einsatz wurde inzwischen geändert“. Das Fenster gleicht sich jetzt selbst ab.",
+    ],
+  },
+  {
+    date: "2026-12-13",
     items: [
       "<b>Erneutes Einlesen:</b> Enthält der Bericht keine Anwesenheitsliste, ist das beim Aktualisieren eines erfassten Einsatzes kein Prüfhinweis mehr – die erfasste Anwesenheit bleibt, wie sie ist (auch wenn dort noch keine erfasst ist).",
     ],

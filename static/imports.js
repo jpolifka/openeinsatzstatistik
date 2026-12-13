@@ -217,6 +217,16 @@ function renderPreviews() {
   }).join("");
 }
 
+// Die Nummerierung nach Datum erhöht die Revision umnummerierter Einsätze. Haben die übrigen Vorschauen nur diese
+// eine Erhöhung verpasst (Revision genau eins darunter), übernehmen sie die neue; eine andere Änderung bleibt ein Konflikt.
+function syncRenumbered(renumbered) {
+  for (const { id, revision } of renumbered || []) {
+    for (const r of state.upload.reports) {
+      if (!r.saved && r.existing?.id === id && r.existing.revision === revision - 1) r.existing.revision = revision;
+    }
+  }
+}
+
 async function acceptReport(i) {
   if (uploadBusy) { toast("Bitte das laufende Einlesen abwarten."); return false; }
   const r = state.upload.reports[i];
@@ -234,6 +244,7 @@ async function acceptReport(i) {
     r.failure = null;
     r.open = false;
     state.dataChanged = true;
+    syncRenumbered(saved.renumbered);
     toast(saved.message || `Einsatz ${saved.number ?? ""}/${saved.year} ${r.existing ? "aktualisiert" : "übernommen"}`);
     ok = true;
   } catch (err) {
