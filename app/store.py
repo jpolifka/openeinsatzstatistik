@@ -234,15 +234,17 @@ def renumber(con, year):
     """Einsätze eines Jahres nach Beginn durchnummerieren (Nummerierung "by_date").
 
     Zwei Schritte über negative Nummern, damit der eindeutige Index (Jahr, Nr.) unterwegs nicht anschlägt.
+    Gibt die IDs der Einsätze zurück, deren Nummer sich geändert hat (ihre Revision wurde erhöht).
     """
     if year is None:
-        return
+        return []
     rows = con.execute("SELECT id, number FROM incident WHERE year = ? ORDER BY started_at, id", (year,)).fetchall()
     ids = [r["id"] for r in rows]
     changed = [r["id"] for n, r in enumerate(rows, start=1) if r["number"] != n]
     con.executemany("UPDATE incident SET number = ? WHERE id = ?", [(-n, i) for n, i in enumerate(ids, start=1)])
     con.executemany("UPDATE incident SET number = ? WHERE id = ?", [(n, i) for n, i in enumerate(ids, start=1)])
     con.executemany("UPDATE incident SET revision = revision + 1 WHERE id = ?", [(i,) for i in changed])
+    return changed
 
 
 # ---------------------------------------------------------------- Schreiben
