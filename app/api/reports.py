@@ -20,9 +20,9 @@ from app.importing import Spool, collect_uploads, forward, is_upload, preview_js
 router = APIRouter()
 
 
-def _read_result(files, errors, tenants, a, progress=None):
+def _read_result(files, errors, tenants, a, progress=None, max_seconds=None):
     """Dateien lesen und als Vorschau ablegen -> Antwort für die Oberfläche."""
-    reports, more_errors, notes = read_files(files, tenants, a.email, progress)
+    reports, more_errors, notes = read_files(files, tenants, a.email, progress, max_seconds)
     previews_json = [preview_json(r, tenant, a) for r, tenant in reports]
     token = common.previews.add([(r, tenant.slug) for r, tenant in reports], a.email)
     return {"token": token, "reports": previews_json, "errors": errors + more_errors, "notes": notes}
@@ -62,6 +62,48 @@ def api_read_reports(pdfs: List[UploadFile] = File(...), background: bool = Fals
         release()
         raise
     return JSONResponse({"job": job, "total": len(spool.files)}, status_code=202)
+
+
+def _server_tenants(a):
+    """Nur Superadmins, nur in der Gesamtansicht einer VG: Berichte anderer Wehren würden sonst je als ganze Datei
+    weitergegeben (und an der Grenze der bereitliegenden Berichte je Wehr scheitern)."""
+    if not a.superadmin:
+        raise tenancy.Forbidden("Nur für Superadmins.")
+    if not a.vg:
+        raise HTTPException(400, "Bitte oben die Verbandsgemeinde (Gesamtansicht) auswählen.")
+    return a.selection_with(IMPORT)
+
+
+@router.get("/api/reports/server")
+def api_server_folder(a: tenancy.Access = Depends(access)):
+    """Anzahl der Berichte im Serverordner (`<Datenordner>/import`)."""
+    _server_tenants(a)
+    return {"count": len(importing.server_files())}
+
+
+@router.post("/api/reports/server")
+def api_read_server_folder(a: tenancy.Access = Depends(access)):
+    """Berichte aus dem Serverordner lesen (Superadmin): für Mengen, die ein Upload nicht schafft. Wie bei
+    /api/reports?background=true -> Job ({job, total}); die Dateien bleiben im Ordner liegen."""
+    tenants = _server_tenants(a)
+    files = importing.server_files()
+    if not files:
+        raise HTTPException(404, "Im Serverordner liegen keine Berichte (PDF oder Excel-Export).")
+    release = common.upload_slots.acquire(a.email)
+    log.info("Serverordner: %s Berichte, Auftrag von %s", len(files), a.email or "lokal")
+
+    def work(progress=None):
+        try:
+            return _read_result(files, [], tenants, a, progress, importing.SERVER_MAX_PARSE_SECONDS)
+        finally:
+            release()
+
+    try:
+        job = common.read_jobs.start(a.email, len(files), work)
+    except BaseException:
+        release()
+        raise
+    return JSONResponse({"job": job, "total": len(files)}, status_code=202)
 
 
 @router.get("/api/reports/jobs/{job}")

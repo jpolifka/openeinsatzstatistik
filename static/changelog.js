@@ -7,6 +7,13 @@
 const CHANGELOG = [
   {
     date: "2026-12-13",
+    version: "2026-12-13.4",
+    items: [
+      "<b>Serverordner einlesen (nur Superadmin):</b> Sehr viele Berichte lassen sich einlesen, ohne sie hochzuladen: Der Betreiber legt sie im Ordner „import“ des Datenordners ab, in der Gesamtansicht einer Verbandsgemeinde erscheint im Import-Fenster der Knopf „Serverordner einlesen“. Für alle anderen gelten die bisherigen Grenzen beim Hochladen.",
+    ],
+  },
+  {
+    date: "2026-12-13",
     version: "2026-12-13.3",
     items: [
       "<b>Mehrere Fassungen eines Berichts im Stapel:</b> Enthält ein Stapel zum selben Einsatz mehrere Berichte derselben Einheit (im Portal neu angelegt oder korrigiert), gilt die neueste Fassung; ältere mit denselben Fahrzeugen werden übersprungen und unter „Hinweise“ genannt. Weichen die Fahrzeuge ab, bleiben beide stehen und tragen einen Prüfhinweis.",
