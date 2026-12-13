@@ -150,9 +150,13 @@ def test_empty_attendance_is_no_warning_when_updating_a_recorded_incident(make_c
     r = _read()
     with db.connection(tenancy.tenant_path("wehr-a1")) as con:
         report.save(con, r, report.to_fields(r))
-    r = _read()
-    r["people"] = []
-    report.check_plausibility(r, CFG)
-    assert "Anwesenheitsliste leer" in r["warnings"]
-    data = importing.preview_json(r, a.selected, a)
-    assert data["existing"] and "Anwesenheitsliste leer" not in data["warnings"]
+    for stored_people in (True, False):     # auch wenn der erfasste Einsatz selbst keine Anwesenden hat
+        if not stored_people:
+            with db.connection(tenancy.tenant_path("wehr-a1")) as con:
+                con.execute("DELETE FROM attendance")
+        r = _read()
+        r["people"] = []
+        report.check_plausibility(r, CFG)
+        assert "Anwesenheitsliste leer" in r["warnings"]
+        data = importing.preview_json(r, a.selected, a)
+        assert data["existing"] and "Anwesenheitsliste leer" not in data["warnings"]

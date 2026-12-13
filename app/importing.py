@@ -439,7 +439,7 @@ def preview_json(r, tenant, a):
     r["_existing_id"] = existing["id"] if existing else None
     if existing and tenant.config.numbering == "by_date":
         result["number"] = existing["number"]      # erfasst ist die von der App vergebene Nr., nicht die des Berichts
-    if existing and existing["people"]:
+    if existing:
         # Beim Aktualisieren bleibt die erfasste Anwesenheit, wenn der Bericht keine liefert: kein Prüfhinweis
         result["warnings"] = [w for w in result["warnings"] if w != "Anwesenheitsliste leer"]
     result["tenant_name"] = tenant.name

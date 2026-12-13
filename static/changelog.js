@@ -8,7 +8,7 @@ const CHANGELOG = [
   {
     date: "2026-12-13",
     items: [
-      "<b>Erneutes Einlesen:</b> Enthält der Bericht keine Anwesenheitsliste, ist das beim Aktualisieren eines erfassten Einsatzes kein Prüfhinweis mehr – die erfasste Anwesenheit bleibt, wie sie ist.",
+      "<b>Erneutes Einlesen:</b> Enthält der Bericht keine Anwesenheitsliste, ist das beim Aktualisieren eines erfassten Einsatzes kein Prüfhinweis mehr – die erfasste Anwesenheit bleibt, wie sie ist (auch wenn dort noch keine erfasst ist).",
     ],
   },
   {
