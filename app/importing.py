@@ -352,7 +352,38 @@ def read_files(files, tenants, email=None, progress=None):
             continue
         r.update(filename=filename, _action="master")
         reports.append((r, tenants[0]))
-    return reports, errors, notes
+    return _newest_versions(reports, notes), errors, notes
+
+
+def _newest_versions(reports, notes):
+    """Mehrere Berichte derselben Einheit und Art zum selben Stammdatensatz sind Fassungen desselben Berichts
+    (im Portal neu angelegt oder korrigiert): die mit der höchsten Bericht-ID gilt. Eine ältere Fassung mit
+    denselben Fahrzeugen entfällt mit Hinweis; weicht sie ab, bleibt sie stehen und wird als Prüfhinweis
+    markiert, denn dann ist nicht klar, ob es dieselbe Meldung ist."""
+    groups = {}
+    for r, tenant in reports:
+        if r.get("_action") or not (r.get("bks_record_id") and str(r.get("bks_report_id") or "").isdigit()):
+            continue
+        groups.setdefault((tenant.slug, r.get("unit"), r.get("report_kind"), r["bks_record_id"]), []).append(r)
+    dropped = set()
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        newest = max(group, key=lambda r: int(r["bks_report_id"]))
+        fleet = {v["name"] for v in newest["vehicles"]}
+        for r in group:
+            if r is newest:
+                continue
+            if {v["name"] for v in r["vehicles"]} == fleet:
+                dropped.add(id(r))
+                notes.append({"file": r["filename"], "message": f"Bericht {r['bks_report_id']} ist eine ältere Fassung "
+                              f"von Bericht {newest['bks_report_id']} ({newest['filename']}) zum selben Einsatz – übersprungen."})
+            else:
+                r["warnings"].append(f"Weiterer Bericht zum selben Einsatz in diesem Stapel (Bericht {newest['bks_report_id']}, "
+                                     f"{newest['filename']}) mit anderen Fahrzeugen – bitte prüfen, welcher gilt.")
+                newest["warnings"].append(f"Weiterer Bericht zum selben Einsatz in diesem Stapel (Bericht {r['bks_report_id']}, "
+                                          f"{r['filename']}) mit anderen Fahrzeugen – bitte prüfen, welcher gilt.")
+    return [(r, tenant) for r, tenant in reports if id(r) not in dropped]
 
 
 def save_master(r, vg_id, email):

@@ -320,3 +320,34 @@ def test_same_bks_report_twice_in_one_batch_is_read_once(monkeypatch, tmp_path):
     read, errors, notes = importing.read_files(files, [tenant], None)
     assert [r["bks_report_id"] for r, _ in read] == ["1469818", "7"]
     assert notes == [{"file": "b.pdf", "message": "Bericht 1469818 ist in diesem Stapel schon in a.pdf enthalten – übersprungen."}]
+
+
+def _versions(monkeypatch, tmp_path, specs):
+    """specs: Datei -> (Bericht-ID, Fahrzeuge); alle zur selben Einheit, Art und zum selben Stammdatensatz."""
+    tenant = SimpleNamespace(slug="wehr-a1")
+    reports = {name: {"bks_report_id": rid, "bks_record_id": "900", "unit": "FW 01", "report_kind": "main",
+                      "filename": name, "warnings": [], "vehicles": [{"name": v} for v in vehicles]}
+               for name, (rid, vehicles) in specs.items()}
+    monkeypatch.setattr(importing, "_read_report", lambda path, name, tenants: (dict(reports[name]), tenant))
+    files = []
+    for name in reports:
+        (tmp_path / name).write_bytes(b"x")
+        files.append((name, str(tmp_path / name)))
+    return importing.read_files(files, [tenant], None)
+
+
+def test_newest_version_of_a_report_wins_and_older_one_with_same_vehicles_is_skipped(monkeypatch, tmp_path):
+    # die neuere Fassung steht in der Datei vor der älteren: die Reihenfolge der Dateien entscheidet nicht
+    read, errors, notes = _versions(monkeypatch, tmp_path, {"neu.pdf": ("1858000", ["A", "B"]),
+                                                            "alt.pdf": ("1850908", ["B", "A"]),
+                                                            "andere.pdf": ("7", ["A"])})
+    assert [r["filename"] for r, _ in read] == ["neu.pdf", "andere.pdf"]
+    assert [n["file"] for n in notes] == ["alt.pdf"]
+    assert "ältere Fassung von Bericht 1858000" in notes[0]["message"]
+
+
+def test_older_version_with_other_vehicles_stays_and_both_get_a_warning(monkeypatch, tmp_path):
+    read, errors, notes = _versions(monkeypatch, tmp_path, {"alt.pdf": ("1850908", ["A", "B", "C"]),
+                                                            "neu.pdf": ("1858000", ["A"])})
+    assert [r["filename"] for r, _ in read] == ["alt.pdf", "neu.pdf"] and notes == []
+    assert all(any("Weiterer Bericht zum selben Einsatz" in w for w in r["warnings"]) for r, _ in read)
