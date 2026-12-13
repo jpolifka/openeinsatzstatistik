@@ -23,6 +23,8 @@ MAX_PARSE_SECONDS = 600              # Lesezeit je Auftrag insgesamt; danach wer
 ZIP_MAX_BYTES = 50 * 1024 * 1024     # je entpacktem Bericht
 UPLOAD_MAX_BYTES = 100 * 1024 * 1024  # je Upload: hochgeladen bzw. entpackt zusammen (Platte, tmpfs des Containers)
 REPORT_TYPES = (".pdf", ".xlsx")
+SERVER_FOLDER = "import"             # Unterordner des Datenordners: Berichte, die ein Superadmin dort abgelegt hat
+SERVER_MAX_PARSE_SECONDS = 4 * 3600  # Lesezeit für den Serverordner (viele hundert Berichte; keine Proxy-Anfrage)
 PENDING_MAX_REPORTS = 200            # weitergegebene Berichte, die je Wehr zur Übernahme bereitliegen
 PENDING_MAX_BYTES = 200 * 1024 * 1024
 CHUNK = 1024 * 1024
@@ -299,14 +301,44 @@ def _text(error):
     return first if isinstance(first, str) else ""
 
 
-def read_files(files, tenants, email=None, progress=None):
+def server_folder():
+    """Ordner, aus dem ein Superadmin Berichte einlesen lässt: fest `<Datenordner>/import`, nie aus einer Anfrage."""
+    return os.path.join(db.DATA_DIR, SERVER_FOLDER)
+
+
+def server_files():
+    """Berichte (PDF, Excel-Export) im Serverordner samt Unterordnern -> [(Anzeigename, Pfad)], sortiert. Verweise
+    (Symlinks, auch auf Ordner) werden nicht verfolgt, damit nichts außerhalb des Ordners gelesen wird. ZIP-Dateien nicht:
+    sie gehören entpackt in den Ordner. Die Dateien bleiben dort liegen (kein Kopieren in den tmpfs)."""
+    root = os.path.realpath(server_folder())
+    found = []
+    for folder, dirs, names in os.walk(root, followlinks=False):
+        dirs.sort()
+        for name in sorted(names):
+            path = os.path.join(folder, name)
+            if name.lower().endswith(REPORT_TYPES) and not name.startswith(".") and not os.path.islink(path) \
+                    and os.path.isfile(path):
+                found.append(path)
+    files, shown_names = [], set()
+    for path in found:                           # Anzeigename = Dateiname; gleichnamige aus anderen Ordnern nummerieren
+        shown = base = safe_filename(os.path.basename(path))
+        stem, ext = os.path.splitext(base)
+        n = 2
+        while shown in shown_names:
+            shown, n = f"{stem} ({n}){ext}", n + 1
+        shown_names.add(shown)
+        files.append((shown, path))
+    return files
+
+
+def read_files(files, tenants, email=None, progress=None, max_seconds=None):
     """Alle Berichtsarten ausschließlich lesen; Schreiben erfolgt erst nach Bestätigung. files: [(Anzeigename,
     Pfad)] (Spool.files). Mehrere Dateien gleichzeitig (parser_worker.WORKERS), Ergebnisse in der Reihenfolge der
-    Dateien; progress() je Datei."""
+    Dateien; progress() je Datei. max_seconds: Zeitbudget des Auftrags statt MAX_PARSE_SECONDS."""
     reports, errors, notes = [], [], []
     seen = {}                                    # (Wehr, BKS-Bericht) -> Datei: derselbe Bericht zweimal im Stapel
     keep_for_debug(files)
-    deadline = time.monotonic() + MAX_PARSE_SECONDS
+    deadline = time.monotonic() + (MAX_PARSE_SECONDS if max_seconds is None else max_seconds)
 
     def read(job):
         filename, path = job

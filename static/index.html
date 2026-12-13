@@ -160,6 +160,10 @@
         <strong>Einsatzberichte (PDF oder Excel) oder ZIP-Datei hierher ziehen</strong>
         <span class="muted">oder klicken, um Dateien auszuwählen</span>
       </label>
+      <div class="message message-info" id="server-import" hidden>
+        <p><strong>Serverordner</strong> – <span id="server-import-count"></span> Berichte im Ordner <code>import</code> des Datenordners (nur Superadmin, Gesamtansicht).</p>
+        <button type="button" class="btn btn-light" id="btn-server-import">Serverordner einlesen</button>
+      </div>
       <div class="progress" id="progress" hidden>
         <div class="progress-bar"><span></span></div>
         <span id="progress-label" role="status">Berichte werden gelesen …</span>

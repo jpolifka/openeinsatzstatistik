@@ -628,7 +628,20 @@ async function openImport() {
     renderPreviews();
   }
   if (!pdfDialog.open) pdfDialog.showModal();
+  showServerImport();
 }
+// Serverordner (Superadmin in der Gesamtansicht): Knopf nur, wenn dort Berichte liegen
+async function showServerImport() {
+  const box = $("#server-import");
+  box.hidden = true;
+  if (!config.superadmin || !config.vg) return;
+  try {
+    const { count } = await api("/api/reports/server");
+    $("#server-import-count").textContent = count;
+    box.hidden = !count;
+  } catch (e) { /* kein Serverordner: nichts anzeigen */ }
+}
+$("#btn-server-import").addEventListener("click", () => readServerFolder());      // imports.js lädt erst nach app.js
 $("#btn-pdf").addEventListener("click", openImport);
 pdfDialog.addEventListener("close", async () => {
   if (!acceptingReports) {

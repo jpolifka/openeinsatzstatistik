@@ -26,22 +26,36 @@ async function discardUpload() {
 }
 async function readPdfs(files) {
   files = [...files];          // sofort kopieren: der Datei-Dialog leert seine Liste, noch bevor die Rückfrage beantwortet ist
+  await readReports(() => {
+    files = files.filter((f) => /\.(pdf|xlsx|zip)$/i.test(f.name));
+    if (!files.length) { showUploadError("Keine passende Datei gewählt.", "Bitte eine PDF-, Excel- oder ZIP-Datei wählen."); return null; }
+    const form = new FormData();
+    for (const f of files) form.append("pdfs", f, f.name.normalize("NFC"));
+    return { label: "Berichte werden hochgeladen …", start: () => api("/api/reports?background=true", { method: "POST", body: form }) };
+  });
+}
+
+// Superadmin: Berichte lesen, die im Serverordner (Datenordner/import) liegen – für Mengen, die ein Upload nicht schafft
+async function readServerFolder() {
+  await readReports(() => ({ label: "Berichte werden gelesen …", start: () => api("/api/reports/server", { method: "POST" }) }));
+}
+
+// Gemeinsamer Ablauf: Sperren und Rückfragen prüfen, dann lesen lassen (prepare liefert { label, start } oder null).
+async function readReports(prepare) {
   if (acceptingReports) { showUploadError("Eine Übernahme läuft.", "Bitte warten, bis sie fertig ist."); return; }
   if (uploadBusy) { showUploadError("Ein Import wird bereits gelesen.", "Bitte warten, bis er fertig ist."); return; }
   const open = state.upload.reports.filter((r) => !r.saved && !isUnchanged(r)).length;
   if (open && !await askConfirm({ title: "Offene Vorschauen verwerfen?",
     text: `${plural(open, "Bericht ist", "Berichte sind")} noch nicht übernommen. Korrekturen daran gehen verloren.`,
     confirm: "Vorschauen verwerfen und neu einlesen", danger: true })) return;
-  files = [...files].filter((f) => /\.(pdf|xlsx|zip)$/i.test(f.name));
   $("#pdf-error").hidden = true;
-  if (!files.length) { showUploadError("Keine passende Datei gewählt.", "Bitte eine PDF-, Excel- oder ZIP-Datei wählen."); return; }
+  const job = prepare();
+  if (!job) return;
   uploadBusy = true;
   const generation = ++uploadGeneration;
   $("#progress").hidden = false;
-  const form = new FormData();
-  for (const f of files) form.append("pdfs", f, f.name.normalize("NFC"));
   try {
-    const data = await readInBackground(form);
+    const data = await readInBackground(job.label, job.start);
     if (generation !== uploadGeneration) {
       await apiJson("/api/reports/cancel", "POST", { token: data.token });
       return;
@@ -56,18 +70,18 @@ async function readPdfs(files) {
   }
 }
 
-// Hochladen, dann im Hintergrund lesen lassen und den Fortschritt abfragen: jede Anfrage bleibt kurz
-// (Proxys wie Cloudflare brechen lange Anfragen nach etwa 100 s ab).
-async function readInBackground(form) {
+// Auftrag starten (Hochladen bzw. Serverordner), dann im Hintergrund lesen lassen und den Fortschritt abfragen: jede
+// Anfrage bleibt kurz (Proxys wie Cloudflare brechen lange Anfragen nach etwa 100 s ab).
+async function readInBackground(startLabel, start) {
   const label = $("#progress-label"), track = $("#progress .progress-bar"), bar = $("span", track);
-  label.textContent = "Berichte werden hochgeladen …";
+  label.textContent = startLabel;
   track.classList.remove("determinate");
   bar.style.width = "";
-  const { job, total } = await api("/api/reports?background=true", { method: "POST", body: form });
+  const { job, total } = await start();
   for (let wait = 400; ; wait = Math.min(wait * 1.5, 2000)) {
     await new Promise((resolve) => setTimeout(resolve, wait));
     const status = await api(`/api/reports/jobs/${encodeURIComponent(job)}`);
-    if (status.done) return status;            // verworfen (generation): readPdfs gibt die Vorschau gleich frei
+    if (status.done) return status;            // verworfen (generation): readReports gibt die Vorschau gleich frei
     label.textContent = `Berichte werden gelesen … ${status.read} von ${total}`;
     track.classList.add("determinate");
     bar.style.width = `${total ? (status.read / total) * 100 : 0}%`;
@@ -107,7 +121,11 @@ const isUnchanged = (r) => !r.action && r.existing && !r.existing.differences.le
 
 // Übersprungene Berichte (z. B. FEZ) und gespeicherte Stammdatensätze
 function uploadNotes(notes) {
-  return notes.length ? `<div class="message message-info">${notes.map((n) => `${esc(n.file)}: ${esc(n.message)}`).join("<br>")}</div>` : "";
+  const list = notes.map((n) => `${esc(n.file)}: ${esc(n.message)}`).join("<br>");
+  if (notes.length > 8) {          // große Stapel (Serverordner): die Liste eingeklappt, damit die Vorschauen sichtbar bleiben
+    return `<details class="message message-info"><summary>${plural(notes.length, "Hinweis", "Hinweise")} zu übersprungenen Berichten (anzeigen)</summary>${list}</details>`;
+  }
+  return notes.length ? `<div class="message message-info">${list}</div>` : "";
 }
 
 // Ohne Prüfhinweise, noch nicht erfasst: kann in einem Schritt übernommen werden. Neue Personen sind kein Hindernis;

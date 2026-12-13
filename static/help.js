@@ -546,6 +546,11 @@ const HELP_SECTIONS = [
         short: "PDF- oder Excel-Berichte einfach ins Browserfenster ziehen.",
         text: "Berichte (PDF, Excel-Export oder ZIP) lassen sich auf jede Stelle des Fensters ziehen; der Import öffnet sich und liest sie sofort ein.",
       },
+      server_folder: {
+        title: "Serverordner einlesen (Superadmin)",
+        short: "Sehr viele Berichte auf einmal einlesen, die auf dem Server im Ordner „import“ liegen.",
+        text: "Für Mengen, die ein Upload nicht schafft (Größe, Anzahl, Proxy-Grenze), legt der Betreiber die Berichte (PDF oder Excel-Export, auch in Unterordnern; ZIP-Dateien vorher entpacken) im Ordner <code>import</code> des Datenordners ab. Im Import-Fenster erscheint dann – nur für <b>Superadmins</b> und nur in der <b>Gesamtansicht</b> einer Verbandsgemeinde – der Kasten „Serverordner“ mit der Zahl der Berichte und dem Knopf <b>Serverordner einlesen</b>. Gelesen wird wie bei einem Upload: Die Berichte werden den Wehren zugeordnet und erscheinen als Vorschau; übernommen wird erst nach Klick (auch gesammelt). Die Dateien bleiben im Ordner liegen und werden nicht gelöscht; ein erneutes Einlesen erkennt bereits übernommene Einsätze. Das Lesen dauert bei Hunderten Berichten einige Minuten. Offene Vorschauen verfallen nach einer Stunde.",
+      },
     },
   },
   {

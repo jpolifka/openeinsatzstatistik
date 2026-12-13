@@ -241,6 +241,7 @@ Adressen aus `AUTH_EMAILS` werden dort Wehrführer. Die alte Datei bleibt als
 | Pfad               | Inhalt                                               | Im Git |
 |--------------------|------------------------------------------------------|:------:|
 | `daten/`           | `app.db` (VGs, Wehren, Benutzer, Rollen, AVV), `tenants/<wehr>/einsaetze.db` je Wehr, `avv/` unterschriebene Verträge – der Datenbestand | nein |
+| `daten/import/`    | Berichte (PDF, Excel-Export, auch in Unterordnern), die ein Superadmin in der Gesamtansicht per **Serverordner einlesen** auf einmal einlesen kann, ohne Upload-Grenzen (ZIP vorher entpacken). Die Dateien bleiben liegen | nein |
 | `Einsatzberichte/` | Berichts-PDFs und frühere `Einsatzübersicht_JJJJ.xlsx` (nur Ablage) | nein |
 
 Die Datenbank ist maßgeblich. Einen Erstimport aus den Excel-Dateien gibt es nicht mehr: Eine neue

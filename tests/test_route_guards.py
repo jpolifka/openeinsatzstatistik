@@ -44,6 +44,7 @@ SELECTED = {
     "/api/trainings/{training_id}/checkins/{checkin_id}/accept", "/api/years",
 }
 SUPER = {
+    "/api/reports/server",      # Serverordner einlesen: nur Superadmin (Prüfung in api/reports.py, Test in test_server_folder.py)
     "/api/super/atemschutz", "/api/super/atemschutz/{slug}/people", "/api/super/atemschutz/{slug}/people/{member_id}", "/api/super/overview", "/api/super/sessions", "/api/super/sessions/{session_id}", "/api/super/tenants",
     "/api/super/tenants/{slug}", "/api/super/vgs", "/api/super/vgs/{slug}",
 }
