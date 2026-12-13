@@ -14,6 +14,13 @@ const CHANGELOG = [
   },
   {
     date: "2026-12-13",
+    version: "2026-12-13.4",
+    items: [
+      "<b>Gleiche Einsatzbericht-Nr. bei verschiedenen Einsätzen:</b> Das BKS-Portal zählt Haupt- und Nebenberichte getrennt, deshalb kann dieselbe Nr. zwei verschiedene Einsätze meinen. Ein Bericht wird nicht mehr für einen anderen Einsatz mit gleicher Nr. gehalten (und dadurch nicht mehr zum Überschreiben vorgeschlagen); beim Übernehmen bekommt er die nächste freie Nr., mit Hinweis im Einsatz.",
+    ],
+  },
+  {
+    date: "2026-12-13",
     version: "2026-12-13.3",
     items: [
       "<b>Mehrere Fassungen eines Berichts im Stapel:</b> Enthält ein Stapel zum selben Einsatz mehrere Berichte derselben Einheit (im Portal neu angelegt oder korrigiert), gilt die neueste Fassung; ältere mit denselben Fahrzeugen werden übersprungen und unter „Hinweise“ genannt. Weichen die Fahrzeuge ab, bleiben beide stehen und tragen einen Prüfhinweis.",

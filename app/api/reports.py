@@ -190,6 +190,13 @@ def _accept_report(acceptance, a, r, slug):
         elif store.to_int(fields.get("number", original["number"] if original else None)) is None and year:
             fields["number"] = store.next_number(con, year)
             r["warnings"].append(f"Einsatzbericht-Nr. fehlt – nächste freie Nr. {fields['number']} vergeben")
+        elif (not original and year and fields.get("number") == report.to_fields(r).get("number")
+              and store.find_incident(con, year, store.to_int(fields["number"]))):
+            # Die Nr. des Berichts gehört schon einem anderen Einsatz (BKS: Haupt- und Nebenberichte zählen getrennt)
+            taken = fields["number"]
+            fields["number"] = store.next_number(con, year)
+            r["warnings"].append(f"Einsatzbericht-Nr. {taken}/{str(year)[2:]} ist schon für einen anderen Einsatz "
+                                 f"vergeben – nächste freie Nr. {fields['number']} vergeben")
         try:
             incident_id = report.save(con, r, fields, update_id, modified_by=a.email,
                                       revision=acceptance.revision)

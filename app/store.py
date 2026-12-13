@@ -200,7 +200,8 @@ def find_incident(con, year, number):
 def find_existing(con, bks_report_id, year, number, bks_record_id=None):
     """Erfasster Einsatz zu einem Bericht: über den Bericht im BKS-Portal, dann über den Stammdatensatz
     (eine Wehr erfasst je Stammdatensatz einen Einsatz; weitere Berichte dazu sind Duplikate), sonst
-    über Jahr und Nr."""
+    über Jahr und Nr. – außer der Einsatz dort gehört nachweislich zu einem anderen Stammdatensatz bzw. Bericht
+    (das BKS zählt Haupt- und Nebenberichte getrennt, dieselbe Nr. kann zwei Einsätze meinen)."""
     if bks_report_id:
         row = con.execute("SELECT id FROM incident WHERE bks_report_id = ?", (str(bks_report_id),)).fetchone()
         if row:
@@ -210,7 +211,12 @@ def find_existing(con, bks_report_id, year, number, bks_record_id=None):
                           (str(bks_record_id),)).fetchone()
         if row:
             return row["id"]
-    return find_incident(con, year, number)
+    other = find_incident(con, year, number)
+    if other:
+        known = con.execute("SELECT bks_report_id, bks_record_id FROM incident WHERE id = ?", (other,)).fetchone()
+        if (bks_record_id and known["bks_record_id"]) or (bks_report_id and known["bks_report_id"]):
+            return None                  # beide mit Kennung, aber ohne Übereinstimmung: ein anderer Einsatz
+    return other
 
 
 def _check_unique(con, f, incident_id=None):
