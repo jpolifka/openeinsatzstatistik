@@ -151,7 +151,7 @@ def test_cancelled_preview_cannot_be_accepted(client):
 def test_reports_read_in_background(client):
     """Viele Berichte: Upload antwortet sofort, Fortschritt und Ergebnis über den Job (kein Proxy-Timeout)."""
     import time
-    files = [("pdfs", (f"test{i}.xlsx", make_workbook(main_rows=[(str(9100000 + i),) + MAIN_ROW[1:]])))
+    files = [("pdfs", (f"test{i}.xlsx", make_workbook(main_rows=[(str(9100000 + i), str(9200000 + i)) + MAIN_ROW[2:]])))
              for i in range(3)]
     started = client.post("/api/reports?background=true", files=files)
     assert started.status_code == 202 and started.json()["total"] == 3

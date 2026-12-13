@@ -7,6 +7,13 @@
 const CHANGELOG = [
   {
     date: "2026-12-13",
+    version: "2026-12-13.3",
+    items: [
+      "<b>Mehrere Fassungen eines Berichts im Stapel:</b> Enthält ein Stapel zum selben Einsatz mehrere Berichte derselben Einheit (im Portal neu angelegt oder korrigiert), gilt die neueste Fassung; ältere mit denselben Fahrzeugen werden übersprungen und unter „Hinweise“ genannt. Weichen die Fahrzeuge ab, bleiben beide stehen und tragen einen Prüfhinweis.",
+    ],
+  },
+  {
+    date: "2026-12-13",
     version: "2026-12-13.2",
     items: [
       "<b>Viele Berichte nacheinander übernehmen:</b> Bei der Nummerierung nach Datum verschieben sich beim Übernehmen die Nummern anderer Einsätze. Die übrigen Berichte im Einlesefenster meldeten danach fälschlich „Der Einsatz wurde inzwischen geändert“. Das Fenster gleicht sich jetzt selbst ab.",
