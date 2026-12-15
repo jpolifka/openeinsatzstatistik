@@ -345,12 +345,13 @@ async function agtSave() {
 }
 
 /** Das PDF der Bescheinigung samt Daten als Formular senden (Server prüft Dateityp und Größe). */
-async function agtMedicalPost(url) {
-  const file = $("#agt-file").files?.[0];
+async function agtMedicalPost(url, source) {
+  // Aus dem abgesendeten Formular lesen: Die Felder-IDs kommen auch in der (versteckten) eigenen Ansicht vor.
+  const file = source.querySelector("#agt-file")?.files?.[0];
   if (!file) throw new Error("Bitte die Bescheinigung als PDF anhängen.");
   const form = new FormData();
-  form.append("examined_on", $("#agt-examined").value);
-  form.append("valid_until", $("#agt-valid").value);
+  form.append("examined_on", source.querySelector("#agt-examined").value);
+  form.append("valid_until", source.querySelector("#agt-valid").value);
   form.append("file", file);
   return api(url, { method: "POST", body: form });
 }
@@ -420,7 +421,7 @@ async function agtSubmit(e) {
   if (e.target.matches("[data-agt-medical]")) {
     e.preventDefault();
     await agtRun(async () => {
-      await agtMedicalPost("/api/atemschutz/me/medical");
+      await agtMedicalPost("/api/atemschutz/me/medical", e.target);
       await agtReload();
     }, "Nachweis eingetragen. Er gilt, sobald die Wehrführung ihn bestätigt hat.");
   }
@@ -682,7 +683,7 @@ async function agtLeadSubmit(e) {
   if (e.target.matches("[data-agt-lead-medical]")) {
     e.preventDefault();
     await agtRun(async () => {
-      await agtMedicalPost(agtPersonUrl("/medical"));
+      await agtMedicalPost(agtPersonUrl("/medical"), e.target);
       agt.leadMedical = false;
       await agtLeadRefresh();
     }, "Nachweis eingetragen und bestätigt.");
