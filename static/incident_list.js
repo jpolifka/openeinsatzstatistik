@@ -295,7 +295,7 @@ function renderBulkActions() {
   if (bar.hidden) { bar.innerHTML = ""; return; }
   const candidates = bulkCandidates(), count = state.selected.size;
   const all = candidates.length > 0 && candidates.every((e) => state.selected.has(e.id));
-  bar.innerHTML = `<label class="toggle"><input type="checkbox" id="select-visible" ${all ? "checked" : ""} ${candidates.length ? "" : "disabled"}>
+  bar.innerHTML = `<label class="toggle toggle-box"><input type="checkbox" id="select-visible" ${all ? "checked" : ""} ${candidates.length ? "" : "disabled"}>
       Alle ${candidates.length} Einsätze der Liste auswählen</label>
     <span class="small muted" role="status">${plural(count, "Einsatz", "Einsätze")} ausgewählt</span>
     <button type="button" class="btn btn-danger btn-small" data-bulk="delete-selected" ${count ? "" : "disabled"}>Ausgewählte löschen</button>

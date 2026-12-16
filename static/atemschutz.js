@@ -556,7 +556,7 @@ function renderAgtSheet() {
   const people = s.people.filter((p) => !needle || p.name.toLowerCase().includes(needle));
   const list = people.map((p) => {
     const expired = p.valid_until && agtDaysLeft(p.valid_until) < 0;
-    return `<label class="toggle agt-person"><input type="checkbox" data-agt-sheet-person="${p.id}" ${chosen.has(p.id) ? "checked" : ""}>
+    return `<label class="toggle toggle-box agt-person"><input type="checkbox" data-agt-sheet-person="${p.id}" ${chosen.has(p.id) ? "checked" : ""}>
       ${esc(p.name)}${!p.valid_until ? ` <span class="tenant-badge stale">keine G26.3</span>` : expired ? ` <span class="tenant-badge stale">G26.3 abgelaufen</span>` : ""}</label>`;
   }).join("");
   const field = (label, name, value, { type = "text", attributes = "", span = "" } = {}) => `<div class="field ${span}"><span><label for="agt-sheet-${name}">${label}</label></span>

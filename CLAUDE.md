@@ -187,6 +187,7 @@ CSA = `member.csa` (Kennzeichnung unter Einstellungen → Personen, Recht `SETTI
 - `app.js` ist der Kern: Zustand (globales Objekt `state`), Fachkonstanten in `config` (von `/api/config`), Hilfsfunktionen, Diagramme, `VIEWS`/`NAV`, Ereignisse, Tastenkürzel (am Ende, ebenso in `help.js`, `sec_shortcuts`).
 - Einsatzgeschehen, Einsatzliste, Einsatzdetail/Bearbeiten, Personal und Stichwortsuche stehen in `evaluation.js`, `incident_list.js`, `incident_detail.js`, `members.js`, `keyword_search.js`. Diese werden **vor** `app.js` geladen und enthalten nur Deklarationen (nichts am Seitenaufbau beim Laden, `$` & Co. erst zur Laufzeit); `VIEWS` in `app.js` verweist auf ihre Funktionen. Dasselbe gilt für `help.js` und `changelog.js`.
 - `records.js`, `admin.js`, `dpa.js` und `trainings.js` werden nach `app.js` geladen und tragen sich selbst in `VIEWS` ein (`visible()` statt `permission`).
+- `motion.js` wird zuletzt geladen und hängt von nichts ab: Es beobachtet das DOM und setzt in `.segments`/`.tabs-inner` die gleitende Pille (`.glide`, Leiste `.gliding`); Reiter und Segmente brauchen dafür nur die Klasse `active`. Kontrollkästchen in `.toggle` sind per CSS Schalter, `.toggle-box` behält das Kästchen.
 - Ansichten sind Template-Strings mit `esc()` für Nutzerdaten. `app.js` meldet `app:data` (Daten neu geladen) und `app:view` (Ansicht gezeichnet) als Ereignisse auf `document`.
 - Tooltips kommen generisch über `data-tip`.
 
