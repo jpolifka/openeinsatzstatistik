@@ -6,6 +6,12 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-16",
+    items: [
+      "<b>Frischere Bedienung:</b> Beim Wechsel von Reitern und Auswahlleisten (z. B. Einsatzart) gleitet die Markierung zum gewählten Eintrag. Ein/Aus-Einstellungen sind jetzt Schalter statt Kästchen. Das Suchfeld hat eine Lupe und wird beim Hineinklicken breiter. Wer im System „Bewegung reduzieren“ eingestellt hat, sieht alles ohne Animation.",
+    ],
+  },
+  {
     date: "2026-12-15",
     items: [
       "<b>G26.3-Nachweis für andere:</b> Wer als Wehrführung einen Nachweis samt PDF für eine Person einträgt, bekommt die Datei jetzt auch dann übernommen, wenn er selbst Atemschutz-Geräteträger ist. Vorher kam fälschlich „Bitte die Bescheinigung als PDF anhängen“.",

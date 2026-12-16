@@ -260,7 +260,10 @@ Abgerundete, freundliche Formen mit gestaffelten Radien: 6 px (Chips), 8 px (Ein
 - **Touch:** Auf Geräten mit grobem Zeiger (`pointer: coarse`) sind Knöpfe, Segmente, Schließen und Hilfe im Kopf mindestens 44 px hoch bzw. breit.
 
 ### Segmente
-- Hellgraue Leiste mit 10 px Radius, aktiver Eintrag weiß mit roter Schrift und feinem Schatten.
+- Hellgraue Leiste mit 10 px Radius, aktiver Eintrag weiß mit roter Schrift und feinem Schatten. Die weiße Fläche ist eine Pille, die beim Wechsel zum gewählten Eintrag gleitet (`motion.js`, siehe „Bewegung“).
+
+### Schalter
+- Kontrollkästchen in `.toggle` sind Ein/Aus-Schalter (38 × 22 px, Rand `--field-line`, an = `--brand` mit weißem Knopf). Beim Drücken staucht der Knopf (breiter, flacher) und federt beim Loslassen zur neuen Seite. Wo Einträge ausgewählt werden, bleibt das Kästchen (`.toggle.toggle-box`).
 
 ### Kennzahlenkacheln
 - Weiß, 14 px Radius, Titel in Grau (0,85 rem), Wert 1,9 rem in 700. Die Hero-Kachel ist tiefrot mit weißer Schrift und 3,1 rem.
@@ -276,6 +279,10 @@ Abgerundete, freundliche Formen mit gestaffelten Radien: 6 px (Chips), 8 px (Ein
 
 ### Zeitstrahl
 - Im Einsatzdetail zeigt ein Zeitstrahl je Fahrzeug Ausrücken (`--brand-accent`) und Anfahrt (`--brand`) auf einer Minutenachse ab Alarm; die Zeitgrenze ist eine gestrichelte Linie in `--late-text`. Verspätung steht zusätzlich als Wort und △. Ein Umschalter „Zeitstrahl / Tabelle“ hält die genauen Werte erreichbar; die Wahl bleibt erhalten.
+
+### Bewegung
+- Bewegung zeigt Zustandswechsel, nie Schmuck: gleitende Pille in Reitern und Segmenten, Stauchen der Schalter, kurzes Nachgeben (95 %) beim Antippen, Suchfeld wird beim Fokus breiter (280 → 360 px, mit Inhalt bleibt es breit) und hat eine Lupe. Gemeinsame Federkurve `--ease-glide`, Dauer 0,12–0,4 s.
+- Unter `prefers-reduced-motion` springen alle Zustände ohne Übergang.
 
 ### Hilfe
 - Es gibt eine gesammelte Hilfe (das `?` im Kopf, passend zur Ansicht), keine `?`-Symbole an einzelnen Feldern oder Kennzahlen. Erklärungen stehen in `help.js`.
