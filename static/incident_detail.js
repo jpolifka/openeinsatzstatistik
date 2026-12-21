@@ -182,10 +182,8 @@ function formFields(e, { fold = false } = {}) {
   function fieldHtml([name, title, type, span, attributes]) {
     const value = type === "datetime-local" ? (e[name] || "").slice(0, 19) : e[name];
     const missing = name === "unit_leader" && !value;
-    // Nummerierung nach Datum: die Nr. vergibt die App
-    const extra = name === "number" && config.numbering === "by_date" ? ' readonly data-tip="Wird nach dem Einsatzbeginn vergeben"' : "";
     const id = `${prefix}-${name}`;
-    return `<div class="field ${span}"><span><label for="${id}">${title}</label>${missing ? '<em class="field-missing">fehlt</em>' : ""}</span><input id="${id}" name="${name}" type="${type}" value="${esc(value ?? "")}" ${attributes}${extra}
+    return `<div class="field ${span}"><span><label for="${id}">${title}</label>${missing ? '<em class="field-missing">fehlt</em>' : ""}</span><input id="${id}" name="${name}" type="${type}" value="${esc(value ?? "")}" ${attributes}
       class="${missing ? "missing" : ""}"></div>`;
   }
 }
@@ -296,7 +294,7 @@ async function startEditing(id) {
 
 function editForm(e) {
   return `<div class="detail-grid" data-form="${e.id}">
-    <div class="panel full"><h4>Einsatz ${e.number ?? ""} bearbeiten</h4>${formFields(e, { fold: true })}</div>
+    <div class="panel full"><h4>Einsatz ${esc(incidentNumber(e))} bearbeiten</h4>${formFields(e, { fold: true })}</div>
     <div class="panel full"><h4>Fahrzeuge</h4>
       <p class="small muted">Stärke und Zeiten korrigieren oder ein Fahrzeug ergänzen („dabei“). Manuell ergänzte Fahrzeuge und Personen bleiben erhalten, wenn der Bericht später erneut eingelesen wird.</p>
       ${vehicleEditTable(e)}</div>
@@ -365,7 +363,7 @@ function deleteIncident(id) {
   pendingDeletes.set(id, { incident, timer: setTimeout(() => commitDelete(id), UNDO_MS) });
   renderIncidents();
   const open = pendingDeletes.size;
-  toast(`Einsatz ${incident.number ?? ""} vom ${formatDate(incident.started_at)} gelöscht${open > 1 ? ` (${open} Löschungen rückgängig möglich)` : ""}`,
+  toast(`Einsatz ${incidentNumber(incident)} vom ${formatDate(incident.started_at)} gelöscht${open > 1 ? ` (${open} Löschungen rückgängig möglich)` : ""}`,
     { action: "Rückgängig", onAction: () => undoDelete(id), duration: UNDO_MS, onHold: holdDeletes, onRelease: releaseDeletes });
 }
 
@@ -401,7 +399,7 @@ async function commitDelete(id) {
   } catch (err) {
     state.incidents = null;
     await showView();
-    await reportError(`Einsatz ${pending.incident.number ?? ""} wurde nicht gelöscht.`, err, "Die Liste wurde neu geladen.");
+    await reportError(`Einsatz ${incidentNumber(pending.incident)} wurde nicht gelöscht.`, err, "Die Liste wurde neu geladen.");
   }
 }
 window.addEventListener("pagehide", () => {

@@ -47,6 +47,9 @@ const num = (n, digits = 1) => n == null ? "–" : Number(n).toLocaleString("de-
 const percent = (q) => q == null ? "–" : `${Math.round(q * 100)} %`;
 const minutes = (m) => m == null ? "–" : `${num(m)} min`;
 const orDash = (v) => v ?? "–";
+// Einsatz-Nr.; ohne erkannte Nr. „xx/Jahr“. incidentRef mit Jahr („54/2026“ bzw. „xx/26“)
+const incidentNumber = (e) => e.number ?? (e.year ? `xx/${String(e.year).slice(-2)}` : "xx");
+const incidentRef = (e) => e.number != null && e.year ? `${e.number}/${e.year}` : String(incidentNumber(e));
 const pad2 = (n) => String(n).padStart(2, "0");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const formatDate = (iso) => iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : "–";

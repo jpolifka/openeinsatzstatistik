@@ -21,7 +21,7 @@ from app.incident_schema import OPTIONAL_TIMES
 from app.holidays import is_weekend_or_holiday
 from app.names import normalize, short_name
 from app.timeutil import parse_iso, time_text, to_iso, year_of
-from app.bks_common import _call_sign_pattern, canonical_vehicle_name
+from app.bks_common import _call_sign_pattern, canonical_vehicle_name, parse_number
 
 MAX_DURATION_HOURS = 24
 
@@ -51,7 +51,7 @@ def read(parse, cfg):
     report = parse(cfg.unit_prefix)
     complete_number(report)
     derive(report, cfg)
-    check_plausibility(report, cfg)
+    check_plausibility(report)
     return report
 
 
@@ -88,18 +88,37 @@ def is_control_center_report(report):
 
 
 # ---------------------------------------------------------------- Einsatz-Nr.
+def number_from_filename(filename):
+    """Nr. vorn im Dateinamen ("61-25_B1_....pdf" -> 61) oder None."""
+    m = re.match(r"(\d{1,3})[-_/](\d\d)(?!\d)", filename or "")
+    return int(m.group(1)) if m else None
+
+
+def number_from_text(number_text):
+    """Nr. aus dem Feld „Einsatzbericht-Nr.“, auch in der Schreibweise "17-25", oder None."""
+    number = parse_number(number_text or "")
+    if number is None:
+        m = re.match(r"(\d+)\s*-\s*(\d+)", number_text or "")
+        number = int(m.group(1)) if m else None
+    return number
+
+
+def number_taken_warning(number, year):
+    return f"Einsatzbericht-Nr. {number}/{str(year)[2:]} ist schon für einen anderen Einsatz vergeben – bleibt leer"
+
+
 def complete_number(report):
     """Einsatz-Nr. ergänzen, wenn das Feld fehlt oder anders geschrieben ist.
 
     Manche Berichte schreiben "17-25" statt "17/25", bei anderen fehlt das Feld
     ganz – dann bleibt nur die Nr. vorn im Dateinamen ("61-25_B1_....pdf").
+    Ist auch dort keine, bleibt die Nr. leer: Die App erfindet keine Nummern.
     """
-    m = re.match(r"(\d{1,3})[-_/](\d\d)(?!\d)", report["filename"])
-    from_filename = int(m.group(1)) if m else None
+    from_filename = number_from_filename(report["filename"])
     if report["number"] is None:
-        m = re.match(r"(\d+)\s*-\s*(\d+)", report["number_text"])
-        if m:
-            report["number"] = int(m.group(1))
+        number = number_from_text(report["number_text"])
+        if number is not None:
+            report["number"] = number
         elif from_filename is not None:
             report["number"] = from_filename
             report["warnings"].append(
@@ -256,9 +275,8 @@ def derive(report, cfg):
     return report
 
 
-def check_plausibility(report, cfg=None):
-    # Bei Nummerierung nach Datum vergibt die App die Nr. selbst
-    if report["number"] is None and not (cfg and cfg.numbering == "by_date"):
+def check_plausibility(report):
+    if report["number"] is None:
         report["warnings"].append("Einsatzbericht-Nr. nicht erkannt")
     start, end = report["started_at"], report["ended_at"]
     if start and end:
@@ -319,9 +337,12 @@ def to_incident(report, fields, people):
             "weekend_or_holiday": report["weekend_or_holiday"], "vehicles": vehicle_rows(report), "people": people}
 
 
-def preview(con, report, numbered=True):
+def preview(con, report):
     """(einsatz, erfasster_einsatz_oder_None). Personen ohne Treffer sind mit new=True markiert.
-    numbered=False (Nummerierung nach Datum): die Nr. des Berichts sagt nichts über erfasste Einsätze."""
+
+    Die Nr. der Vorschau ist die, die beim Übernehmen gespeichert wird: Gehört die Nr. des Berichts schon einem
+    anderen Einsatz, bleibt sie leer. Beim Aktualisieren bleibt eine erfasste Nr. stehen, wenn der Bericht keine
+    (freie) liefert oder sie von Hand eingetragen wurde."""
     members = store.MemberDirectory(con)
     people = []
     for p in report["people"]:
@@ -331,10 +352,19 @@ def preview(con, report, numbered=True):
                        "role": p["role"], "vehicle": p["vehicle"], "new": member_id is None,
                        "agt": int(bool(p.get("agt"))), "agt_min": p.get("agt_min")})
     incident = to_incident(report, to_fields(report), people)
-    existing_id = store.find_existing(con, incident["bks_report_id"], incident["year"],
-                                      incident["number"] if numbered else None,
-                                      incident.get("bks_record_id"))
-    return incident, (store.load_incident(con, existing_id) if existing_id else None)
+    existing_id = store.find_existing(con, incident["bks_report_id"], incident["year"], incident["number"],
+                                      incident.get("bks_record_id"), incident["started_at"],
+                                      incident["keyword"], incident["subcode"])
+    existing = store.load_incident(con, existing_id) if existing_id else None
+    number = incident["number"]
+    if number is not None and store.find_incident(con, incident["year"], number) not in (None, existing_id):
+        warning = number_taken_warning(number, incident["year"])
+        if warning not in report["warnings"]:
+            report["warnings"].append(warning)
+        incident["number"] = None
+    if existing and (incident["number"] is None or "number" in (existing.get("manual_fields") or [])):
+        incident["number"] = existing["number"]
+    return incident, existing
 
 
 def keep_recorded(fields, original, corrected):
@@ -413,8 +443,6 @@ def differences(stored, incoming, cfg):
             diffs.append({"field": label, "stored": old, "report": new, "kept": kept})
 
     for name, label in COMPARED_FIELDS.items():
-        if name == "number" and cfg.numbering == "by_date":
-            continue                    # die App vergibt die Nr. selbst, die Nr. des Berichts sagt nichts
         compare(label, name, stored.get(name), incoming.get(name), name in manual)
     for call_sign in sorted(set(cfg.vehicles) | set(stored["vehicles"]) | set(incoming["vehicles"])):
         old, new = stored["vehicles"].get(call_sign) or {}, incoming["vehicles"].get(call_sign) or {}

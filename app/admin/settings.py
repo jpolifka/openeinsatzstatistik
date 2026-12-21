@@ -24,7 +24,6 @@ router = APIRouter()
 VEHICLE_NAME = re.compile(r"[A-ZÄÖÜ0-9][\w#./^ -]{0,59}")
 CALL_SIGN = re.compile(r"[\w#./ -]{1,40}")         # Kurzname eines Fahrzeugs (Block), z. B. 02/45
 UNSAFE = re.compile(r"[<>\"&]")                     # in Namen nicht nötig, in der Oberfläche heikel
-NUMBERINGS = ("bks", "by_date")
 
 
 # ---------------------------------------------------------------- Einstellungen der Wehr
@@ -59,7 +58,6 @@ class SettingsIn(BaseModel):
     default_limit: int = domain.DEFAULT_LIMIT
     second_limit: int = domain.SECOND_LIMIT
     day_hours: List[int] = [domain.DAY_START_HOUR, domain.DAY_END_HOUR]
-    numbering: str = "bks"
     response_plan_public: bool = False
     fleet_version: Optional[str] = None   # Stand der Fahrzeugliste beim Laden (tenancy.fleet_version)
 
@@ -106,7 +104,7 @@ def _settings_json(tenant, cfg):
         "substitutes": cfg.substitutes,
         **{key: getattr(cfg, key) for key in ("unit_prefix", "own_prefix", "unit_marker", "control_center", "control_center_2",
                                                "plan_places", "plan_min_level", "response_limits", "default_limit",
-                                               "second_limit", "day_hours", "numbering", "response_plan_public")},
+                                               "second_limit", "day_hours", "response_plan_public")},
         "bks_code": bks_code, "station": station,
         "places": [{"name": n} for n in cfg.places],
         "known_places": known_places(tenant.vg_id, [tenant]),
@@ -250,10 +248,8 @@ def _check_plan(s):
         _invalid("Die Mindest-Alarmstufe muss zwischen 1 und 4 liegen.")
     if len(s.day_hours) != 2 or not 0 <= s.day_hours[0] < s.day_hours[1] <= 24:
         _invalid("Tag: Beginn und Ende als volle Stunden, Beginn vor Ende.")
-    if s.numbering not in NUMBERINGS:
-        _invalid("Nummerierung: aus dem Bericht oder nach Datum.")
     return {"plan_min_level": s.plan_min_level, "response_limits": tuple(limits), "default_limit": s.default_limit,
-            "second_limit": s.second_limit, "day_hours": tuple(s.day_hours), "numbering": s.numbering}
+            "second_limit": s.second_limit, "day_hours": tuple(s.day_hours)}
 
 
 def _check_settings(s: SettingsIn):
@@ -292,9 +288,6 @@ def put_settings(slug: str, s: SettingsIn, a: tenancy.Access = Depends(access)):
             raise HTTPException(409, "Die Fahrzeugliste wurde inzwischen geändert (z. B. durch einen Import). "
                                      "Bitte die Seite neu laden und die Änderungen erneut eintragen.")
         tenancy.save_config(con, cfg, tenant.layer)
-        if cfg.numbering == "by_date":         # beim Umstellen alle Jahre nach Datum durchnummerieren
-            for row in store.years(con):
-                store.renumber(con, row["year"])
     with tenancy.central() as con:
         con.execute("UPDATE tenant SET name = ? WHERE id = ?", (cfg.name, tenant.id))
     tenancy.forget_config(slug)

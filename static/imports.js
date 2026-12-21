@@ -160,16 +160,16 @@ function previewStatus(r, i) {
     `<div class="preview-status ${cls}${toggle ? " toggles" : ""}"${toggle ? ` data-toggle-preview="${i}"` : ""}>${lead}<div><strong>${title}</strong><span class="status-sub">${sub}</span></div><span class="status-tag">${tag}</span>${toggle}</div>`;
   const number = (n) => `<span class="number">${n}</span>`;
   if (r.saved) return status("done", "Übernommen", ICON_CHECK.replace("<svg", '<svg class="status-icon"'),
-    `Einsatz ${r.saved.number ?? ""}/${r.saved.year} ist in der Statistik`,
+    `Einsatz ${esc(incidentRef(r.saved))} ist in der Statistik`,
     esc(r.filename) + (r.saved.postprocessing_pending ? " · Gespeichert; zentrale Nachverarbeitung noch offen. Kein erneuter Import nötig." : ""));
   if (existing) {
     const origin = { pdf: "aus einer PDF", bks_xlsx: "aus einem Excel-Export" }[existing.source] || "aus der Einsatzübersicht (Excel)";
     const diffs = existing.differences.length ? plural(existing.differences.length, "Abweichung", "Abweichungen") : "keine Abweichungen";
-    return status("existing review", "Zu prüfen", number(r.number ?? "?"), `Einsatz ${r.number}/${r.year} ist bereits erfasst`, `${origin} · ${diffs}`);
+    return status("existing review", "Zu prüfen", number(esc(incidentNumber(r))), `Einsatz ${esc(incidentRef(r))} ist bereits erfasst`, `${origin} · ${diffs}`);
   }
   const reasons = reviewReasons(r);
-  return status(reasons.length ? "review" : "", reasons.length ? "Zu prüfen" : "Bereit", number(r.number ?? "?"),
-    `Neuer Einsatz ${r.number ?? ""}${r.number ? "/" + r.year : ""}${config.vg ? ` · ${esc(r.tenant_name)}` : ""}`,
+  return status(reasons.length ? "review" : "", reasons.length ? "Zu prüfen" : "Bereit", number(esc(incidentNumber(r))),
+    `Neuer Einsatz ${esc(incidentRef(r))}${config.vg ? ` · ${esc(r.tenant_name)}` : ""}`,
     [esc(r.filename), ...reasons.map(esc)].join(" · "));
 }
 
@@ -235,16 +235,6 @@ function renderPreviews() {
   }).join("");
 }
 
-// Die Nummerierung nach Datum erhöht die Revision umnummerierter Einsätze. Haben die übrigen Vorschauen nur diese
-// eine Erhöhung verpasst (Revision genau eins darunter), übernehmen sie die neue; eine andere Änderung bleibt ein Konflikt.
-function syncRenumbered(renumbered) {
-  for (const { id, revision } of renumbered || []) {
-    for (const r of state.upload.reports) {
-      if (!r.saved && r.existing?.id === id && r.existing.revision === revision - 1) r.existing.revision = revision;
-    }
-  }
-}
-
 async function acceptReport(i) {
   if (uploadBusy) { toast("Bitte das laufende Einlesen abwarten."); return false; }
   const r = state.upload.reports[i];
@@ -262,13 +252,12 @@ async function acceptReport(i) {
     r.failure = null;
     r.open = false;
     state.dataChanged = true;
-    syncRenumbered(saved.renumbered);
-    toast(saved.message || `Einsatz ${saved.number ?? ""}/${saved.year} ${r.existing ? "aktualisiert" : "übernommen"}`);
+    toast(saved.message || `Einsatz ${incidentRef(saved)} ${r.existing ? "aktualisiert" : "übernommen"}`);
     ok = true;
   } catch (err) {
     // Die Karte bleibt mit den Eingaben stehen; der Fehler erscheint an ihr und nennt den Bericht
     r.open = true;                                       // der Fehler steht in der geöffneten Karte
-    r.failure = { title: `Einsatz ${r.number ?? ""}${r.number ? "/" + r.year : ""} (${r.filename}) wurde nicht übernommen.`,
+    r.failure = { title: `Einsatz ${incidentRef(r)} (${r.filename}) wurde nicht übernommen.`,
       text: /erneut einlesen/.test(err.message) ? esc(err.message)
         : `${esc(err.message)} Ihre Eingaben bleiben erhalten. Bitte erneut „${r.existing ? "Aktualisieren" : "In Statistik übernehmen"}“ wählen.` };
   } finally {

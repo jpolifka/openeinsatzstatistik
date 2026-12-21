@@ -169,13 +169,11 @@ def _accept_report(acceptance, a, r, slug):
         store.normalize_fields(fields)
     except ValueError as error:
         raise HTTPException(422, str(error))
-    by_date = tenant.config.numbering == "by_date"
     year = year_of(fields.get("started_at"))
     with tenant.connection() as con:
-        con.execute("BEGIN IMMEDIATE")    # next_number und Speichern als eine Sperre: keine doppelte Nummer
+        con.execute("BEGIN IMMEDIATE")    # Nr. prüfen und Speichern als eine Sperre: keine doppelte Nummer
         update_id = r.get("_existing_id") if acceptance.replace else None
         original = store.load_incident(con, update_id) if update_id else None
-        old_year = original["year"] if original else None
         if acceptance.replace:
             if acceptance.revision is None:
                 raise HTTPException(428, "Zum Aktualisieren ist die Revision der Vorschau erforderlich.")
@@ -184,19 +182,16 @@ def _accept_report(acceptance, a, r, slug):
         if original:
             fields = report.keep_recorded(fields, original, set(corrected))
             year = year_of(fields.get("started_at") or original["started_at"])
-        if by_date:
-            # Vorläufig ans Ende, die richtige Stelle ergibt sich nach dem Speichern
-            fields["number"] = store.next_number(con, year) if year else None
-        elif store.to_int(fields.get("number", original["number"] if original else None)) is None and year:
-            fields["number"] = store.next_number(con, year)
-            r["warnings"].append(f"Einsatzbericht-Nr. fehlt – nächste freie Nr. {fields['number']} vergeben")
-        elif (not original and year and fields.get("number") == report.to_fields(r).get("number")
-              and store.find_incident(con, year, store.to_int(fields["number"]))):
-            # Die Nr. des Berichts gehört schon einem anderen Einsatz (BKS: Haupt- und Nebenberichte zählen getrennt)
-            taken = fields["number"]
-            fields["number"] = store.next_number(con, year)
-            r["warnings"].append(f"Einsatzbericht-Nr. {taken}/{str(year)[2:]} ist schon für einen anderen Einsatz "
-                                 f"vergeben – nächste freie Nr. {fields['number']} vergeben")
+        number = store.to_int(fields.get("number"))
+        if number is not None and year and number == r.get("number") \
+                and store.find_incident(con, year, number) not in (None, update_id):
+            # Die Nr. des Berichts gehört schon einem anderen Einsatz (BKS: Haupt- und Nebenberichte zählen
+            # getrennt). Eine selbst eingetragene, belegte Nr. wird dagegen beim Speichern abgelehnt.
+            kept = original["number"] if original else None
+            fields["number"] = None if store.find_incident(con, year, kept) not in (None, update_id) else kept
+            warning = report.number_taken_warning(number, year)
+            if warning not in r["warnings"]:
+                r["warnings"].append(warning)
         try:
             incident_id = report.save(con, r, fields, update_id, modified_by=a.email,
                                       revision=acceptance.revision)
@@ -204,11 +199,6 @@ def _accept_report(acceptance, a, r, slug):
             raise HTTPException(409, str(e))
         except store.StaleIncident as e:
             raise HTTPException(409, str(e))
-        renumbered = []
-        if by_date:
-            for y in {year, old_year} - {None}:
-                renumbered += store.renumber(con, y)
-            renumbered = [i for i in renumbered if i != incident_id]
         store.delete_pending(con, r.get("pending_id"), r.get("bks_report_id"))
         job_id = import_queue.enqueue(con, incident_id, r, a, tenant, bool(update_id))
     processed = import_queue.process(tenant, job_id, importing.after_import)
@@ -218,11 +208,6 @@ def _accept_report(acceptance, a, r, slug):
     with tenant.connection() as con:
         result = incident_json(store.load_incident(con, incident_id), store.LeaderNames(con), tenant)
         result["postprocessing_pending"] = not processed
-        # Umnummerierte Einsätze haben eine höhere Revision: die Oberfläche gleicht damit die übrigen Vorschauen
-        # ab, deren Aktualisierung sonst an der Revision scheitern würde (nur Nummer geändert, nicht der Inhalt)
-        result["renumbered"] = [{"id": incident_key(tenant, i), "revision": rev} for i, rev in
-                                con.execute(f"SELECT id, revision FROM incident WHERE id IN ({','.join('?' * len(renumbered))})",
-                                            renumbered).fetchall()] if renumbered else []
         return result
 
 

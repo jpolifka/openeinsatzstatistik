@@ -38,7 +38,7 @@ Stammdatensätze, Prüfprotokoll mit Befunden, Hinweise und einen weitergegebene
 | T22 | Ohne Anwesenheitsliste |
 | T23 | Ohne Einheitsführung |
 | T24 | Fahrzeug ohne Zeiten und Stärke |
-| T25 | Ohne Einsatznummer |
+| T25 | Ohne Einsatznummer (Anzeige „xx/Jahr“, Hinweis über der Einsatzliste) |
 | T26 | Altdaten ohne Berichtsdetails (Atemschutz, Einsatz, Bereitschaft unbekannt) |
 | T27 | Abbruch: technischer Defekt der Anlage (Normangabe) |
 | T28 | Abbruch: Täuschungsalarm |
@@ -79,7 +79,7 @@ Stammdatensätze, Prüfprotokoll mit Befunden, Hinweise und einen weitergegebene
 | T63 | Nebenhausen: Gerätewagen Atemschutz und Messtechnik |
 | T64 | Nebenhausen: Absicherung / Unterstützung (Stufe 1) |
 | S01 | Wehrübergreifend, beide Berichte stimmen überein |
-| S02 | Wehrübergreifend, Bericht der Nebenhausener Wehr fehlt (Prüfprotokoll) |
+| S02 | Wehrübergreifend, Bericht der Nebenhausener Wehr fehlt (Prüfprotokoll; in Nebenhausen eine Lücke in den Einsatz-Nr.) |
 | S03 | Wehrübergreifend, Stärke und Zeit weichen vom Stammdatensatz ab |
 | S04 | Wehrübergreifend, Stichwort im Bericht weicht vom Stammdatensatz ab |
 | S05 | Wehrübergreifend, Bericht einer Wehr noch ohne Anwesenheit |

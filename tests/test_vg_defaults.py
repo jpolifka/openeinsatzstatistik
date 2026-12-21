@@ -106,10 +106,10 @@ def test_bks_code_from_vg_and_station_from_tenant(data_dir):
 def test_new_tenant_inherits_vg_defaults(data_dir):
     make_tenant("wehr-a1", cfg=TenantConfig(name=""))
     with tenancy.central() as con:
-        tenancy.save_vg_settings(con, _vg_id(), {"places": ["Musterstadt"], "numbering": "by_date"})
+        tenancy.save_vg_settings(con, _vg_id(), {"places": ["Musterstadt"], "default_limit": 12})
         tenancy.create_tenant(con, "wehr-a2", "Wehr Neu", _vg_id())
     cfg = _tenant("wehr-a2").config
-    assert cfg.places == ("Musterstadt",) and cfg.numbering == "by_date"
+    assert cfg.places == ("Musterstadt",) and cfg.default_limit == 12
     assert _own_settings("wehr-a2") <= set(tenancy.TENANT_ONLY)
 
 

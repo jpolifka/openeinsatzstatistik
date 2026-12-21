@@ -63,7 +63,7 @@ def make_config(name, station, fleet, vg_layer):
     vehicles = tuple(Vehicle(f"{station}/{number}", label=label, name=f"{prefix}{station}/{number}-01")
                      for number, label in fleet)
     values = {key: vg_layer.value(key) for key in ("control_center", "control_center_2", "places", "plan_min_level", "response_limits",
-                                                   "default_limit", "second_limit", "day_hours", "numbering")}
+                                                   "default_limit", "second_limit", "day_hours")}
     return TenantConfig(name=name, fleet=vehicles, unit_prefix=prefix, own_prefix=f"{station}/",
                         unit_marker=f"FW {BKS_CODE} {station}", plan_places=(name.split()[-1],),
                         response_plan_public=True, **values)
@@ -82,7 +82,7 @@ def seed():
         # Vorgaben der VG, die alle Wehren erben: Kennung, Orte, Zeitgrenzen (10 und 15 Minuten), Tag 06–18 Uhr
         tenancy.save_vg_settings(con, vg_id, {
             "bks_code": BKS_CODE, "places": PLACES, "plan_min_level": 2, "response_limits": (10, 15),
-            "default_limit": 10, "second_limit": 15, "day_hours": (6, 18), "numbering": "bks"})
+            "default_limit": 10, "second_limit": 15, "day_hours": (6, 18)})
         layer = tenancy.load_vg_layer(con, vg_id)
         fees.save_schedule(con, vg_id, FEE_SCHEDULE["name"], FEE_SCHEDULE["valid_from"], FEE_SCHEDULE["rates"], "Demo")
         for slug, name, station, fleet, people in WEHREN:

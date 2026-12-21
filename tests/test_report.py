@@ -207,19 +207,6 @@ def test_control_center_report_is_recognized():
     assert not report.is_control_center_report({"unit": None, "unit_name": None})
 
 
-def test_number_is_no_difference_with_numbering_by_date(con):
-    import dataclasses
-    r = read()
-    r["bks_report_id"] = "4711"
-    incident_id = report.save(con, r, {**report.to_fields(r), "number": 11})
-    stored = store.load_incident(con, incident_id)
-    incident, existing = report.preview(con, r, numbered=False)
-    assert existing["id"] == incident_id and incident["number"] != stored["number"]
-    assert [d["field"] for d in report.differences(existing, incident, CFG)] == ["Nr."]
-    by_date = dataclasses.replace(CFG, numbering="by_date")
-    assert report.differences(existing, incident, by_date) == []
-
-
 def test_keyword_with_leading_zero_is_recognized():
     from app.bks_common import _parse_keyword
     for text, expected in (("D01.02 Alarmierung durch: Leitstelle", ("D1", "02")), ("D1.02", ("D1", "02")),

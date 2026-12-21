@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from app import store, tenancy
 from app.incident_schema import OPTIONAL_COUNTS
 from app.rbac import BULK_DELETE, DELETE, INCIDENTS, PEOPLE, PEOPLE_EDIT, WRITE
-from app.timeutil import year_of
 
 from fastapi import APIRouter
 from app.api.common import access, incident_json, latest_year, log, parse_incident_key
@@ -73,9 +72,6 @@ def api_update_incident(key: str, update: IncidentUpdate, a: tenancy.Access = De
     if "started_at" in changes and not changes["started_at"]:
         raise HTTPException(422, "Der Einsatzbeginn darf nicht gelöscht werden.")
     vehicles, people = changes.pop("vehicles", None), changes.pop("people", None)
-    by_date = tenant.config.numbering == "by_date"
-    if by_date:
-        changes.pop("number", None)          # ergibt sich aus dem Beginn
     if not tenant.can(PEOPLE):
         changes.pop("unit_leader", None)     # sieht den Einheitsführung nicht (Name), ändert ihn also auch nicht
     if people is not None and not tenant.can(PEOPLE_EDIT):
@@ -89,14 +85,7 @@ def api_update_incident(key: str, update: IncidentUpdate, a: tenancy.Access = De
                 raise KeyError(incident_id)
             if revision is None:
                 raise HTTPException(428, "Die Einsatzrevision ist erforderlich. Bitte neu laden und erneut speichern.")
-            old_year = current["year"]
-            new_year = year_of(changes["started_at"]) if changes.get("started_at") else old_year
-            if by_date and new_year and new_year != old_year:
-                changes["number"] = store.next_number(con, new_year)   # vorläufig ans Ende des neuen Jahres
             store.update_incident(con, incident_id, changes, modified_by=a.email, revision=revision, manual=True)
-            if by_date:
-                for y in {old_year, store.load_incident(con, incident_id)["year"]} - {None}:
-                    store.renumber(con, y)
             if vehicles is not None:
                 store.replace_vehicles(con, incident_id, vehicles)
             if people is not None:
@@ -131,13 +120,10 @@ def api_delete_incident(key: str, revision: Optional[int] = None, a: tenancy.Acc
             raise HTTPException(428, "Zum Löschen ist die aktuelle Einsatzrevision erforderlich.")
         if current["revision"] != revision:
             raise HTTPException(409, "Der Einsatz wurde inzwischen geändert. Bitte neu laden und erneut prüfen.")
-        year = current["year"]
         try:
             store.delete_incident(con, incident_id, revision=revision)
         except store.StaleIncident as error:
             raise HTTPException(409, str(error))
-        if tenant.config.numbering == "by_date":
-            store.renumber(con, year)
     log.info("Einsatz %s gelöscht von %s", clean(key), clean(a.email or "lokal"))
     return {"ok": True}
 
@@ -163,12 +149,6 @@ class DeleteAll(BaseModel):
     confirm: str = Field(max_length=200)   # Name der Wehr bzw. der VG als Bestätigung
 
 
-def _renumber(con, tenant, years):
-    if tenant.config.numbering == "by_date":
-        for year in years - {None}:
-            store.renumber(con, year)
-
-
 @router.post("/api/incidents/delete")
 def api_delete_incidents(request: BulkDelete, a: tenancy.Access = Depends(access)):
     """Ausgewählte Einsätze löschen (auch über mehrere Wehren der Gesamtansicht). Erst werden Rechte, Bestand und
@@ -190,14 +170,11 @@ def api_delete_incidents(request: BulkDelete, a: tenancy.Access = Depends(access
     for slug, wanted in by_tenant.items():
         tenant = tenants[slug]
         with tenant.connection() as con:
-            years = {r[0] for r in con.execute(
-                f"SELECT DISTINCT year FROM incident WHERE id IN ({', '.join('?' * len(wanted))})", list(wanted))}
             for incident_id, revision in wanted.items():
                 try:
                     store.delete_incident(con, incident_id, revision=revision)
                 except store.StaleIncident as error:
                     raise HTTPException(409, str(error))
-            _renumber(con, tenant, years)
         deleted += len(wanted)
         log.info("%d Einsätze in %s gelöscht von %s", len(wanted), clean(slug), clean(a.email or "lokal"))
     return {"deleted": deleted}

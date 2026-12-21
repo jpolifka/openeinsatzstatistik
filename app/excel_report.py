@@ -11,7 +11,7 @@ import openpyxl
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
 
-from app import domain
+from app import domain, store
 from app.excel_export import BORDER, FIRST_ROW, HEADER_ROW, _style_header, write_summary
 from app.metrics import WEEKDAYS
 from app.timeutil import parse_iso, parse_time
@@ -69,6 +69,12 @@ class Page:
         self.ws.column_dimensions["A"].width = first_width
         for i in range(2, max(self.columns, 2) + 1):
             self.ws.column_dimensions[get_column_letter(i)].width = 16
+
+
+def _number(incident):
+    """Einsatz-Nr., ohne erkannte Nr. "xx/25"."""
+    number = incident["number"]
+    return store.number_label(None, incident["year"]) if number is None else number
 
 
 def _put(ws, row, column, value, number_format=None):
@@ -274,7 +280,7 @@ def _incident_columns(with_leader):
 
     columns = [
         ("Wehr", lambda i, m, p: p["name"], None, 22),
-        ("Nr.", lambda i, m, p: i["number"], INT, 6),
+        ("Nr.", lambda i, m, p: _number(i), INT, 6),
         ("Beginn", stamp("started_at"), STAMP, 17),
         ("Ende", stamp("ended_at"), STAMP, 17),
         ("Dauer (min)", lambda i, m, p: None if m["duration_min"] is None else round(m["duration_min"]), INT, 9),
@@ -340,7 +346,7 @@ def _write_list(ws, columns, rows):
 def _vehicle_columns():
     return [
         ("Wehr", lambda p, i, m, cs, v, vm: p["name"], None, 22),
-        ("Nr.", lambda p, i, m, cs, v, vm: i["number"], INT, 6),
+        ("Nr.", lambda p, i, m, cs, v, vm: _number(i), INT, 6),
         ("Beginn", lambda p, i, m, cs, v, vm: parse_iso(i["started_at"]), STAMP, 17),
         ("Stichwort", lambda p, i, m, cs, v, vm: i["keyword"], None, 9),
         ("Fahrzeug", lambda p, i, m, cs, v, vm: cs, None, 10),

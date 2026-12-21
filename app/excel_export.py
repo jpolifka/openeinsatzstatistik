@@ -11,6 +11,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.workbook.properties import CalcProperties
 
+from app import store
 from app.excel_layout import ATTENDANCE_FIRST_COLUMN, ATTENDANCE_TOTALS, FIRST_ROW, HEADER_ROW, Layout
 from app.timeutil import parse_iso, parse_time
 
@@ -90,7 +91,8 @@ def formulas(sheet, r):
 def values(incident, vehicles):
     """Werte einer Zeile aus einem gespeicherten Einsatz."""
     start, end = parse_iso(incident["started_at"]), parse_iso(incident["ended_at"])
-    v = {"number": incident["number"],
+    v = {"number": incident["number"] if incident["number"] is not None
+         else store.number_label(None, incident["year"]),
          "date": start.replace(hour=0, minute=0, second=0) if start else None,
          "start": start, "end": end,
          "keyword": incident["keyword"], "subcode": incident["subcode"], "description": incident["description"],

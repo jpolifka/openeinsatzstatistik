@@ -212,7 +212,7 @@ Verbandsgemeinde legen dieselben Bereiche die **Vorgaben der VG** für alle ihre
   mit Wechsel der Wehr und den noch nicht zugeordneten Funkrufnamen aus Berichten. Neue eigene Fahrzeuge
   aus BKS-Berichten nimmt die App beim Übernehmen automatisch auf.
 - *BKS-Kennung*: Kennung der VG (z. B. NR#.ABC) und Standort der Wehr ergeben die Einheit im Bericht
-  („FW NR#.ABC 02“) und die eigenen Funkrufnamen; FEZ-Kennung, Nummerierung; Testfeld.
+  („FW NR#.ABC 02“) und die eigenen Funkrufnamen; FEZ-Kennung; Testfeld.
 - *Orte & Zeitgrenzen*: Orte, Ausrückebereich je Wehr, Alarmstufe, Zeitgrenzen, Tagesstunden.
 - *Stichworte*: Katalog der VG (Vorlage der AAO oder eigener) – Stichworte anlegen, ändern, deaktivieren,
   Import aus CSV/Excel mit Vorschau; je Wehr Abweichungen (gilt hier nicht, eigene Bezeichnung, eigene
@@ -325,10 +325,14 @@ Ausrücken, Eintreffen) und Anwesenheit (Person entfernen, vorhandene Person ode
 „Nachname, Vorname“ hinzufügen). Manuell ergänzte Fahrzeuge und Personen bleiben erhalten, wenn der
 Bericht später erneut eingelesen wird; Werte von Fahrzeugen aus der PDF ersetzt der neue Bericht.
 
-**Einsatznummern** (Verwaltung → BKS-Kennung): „aus dem Bericht“ übernimmt die Einsatzbericht-Nr.;
-fehlt sie (z. B. bei selbst angelegten Brandsicherheitswachen), vergibt die App die nächste freie.
-„nach Datum durchnummerieren“ vergibt alle Nummern nach dem Einsatzbeginn – ein später eingelesener
-Einsatz rückt an seine Stelle, die folgenden Nummern verschieben sich.
+**Einsatznummern** kommen allein aus dem Bericht („Einsatzbericht-Nr.“, ersatzweise die Nr. vorn im
+Dateinamen). Die App erfindet keine: Ist keine erkennbar oder gehört sie schon einem anderen Einsatz (das
+BKS zählt Haupt- und Nebenberichte getrennt), bleibt sie leer, wird als „xx/Jahr“ angezeigt und lässt sich
+von Hand eintragen. Über der Einsatzliste stehen fehlende Nummern und Einsätze ohne Nr.
+
+Beim ersten Start dieser Fassung werden früher von der App vergebene Nummern („nächste freie“, „nach Datum
+durchnummerieren“) einmalig durch die Nummer aus dem Bericht ersetzt; von Hand geänderte bleiben
+(`app/number_repair.py`). Vor dem Update wie gewohnt den Datenordner sichern.
 
 **Eintreffen und verfügbare Kräfte:** Rollen mit „Eintreffen und Kräfte ohne Freigabe sehen“ (Wehrführer, Wehrleiter)
 sehen die Auswertung immer; mit „Eintreffen und Kräfte freigeben“ geben sie sie über „für alle freigegeben“

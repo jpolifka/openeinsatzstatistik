@@ -493,6 +493,7 @@ span.message-error { display: inline; border: 0; background: none; padding: 0; }
 .warn-filter.active, .todo-filter.active { background: var(--brand); color: var(--white); }
 .warn-filter .count, .todo-filter .count { font-weight: 400; margin-left: 4px; }
 .active-filters { flex-basis: 100%; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.number-gaps { flex-basis: 100%; }
 .bulk-actions { flex-basis: 100%; display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 10px; background: var(--light-gray); }
 .bulk-actions .bulk-spacer { flex: 1; }
 #incident-table.selecting .col-number { width: 96px; }

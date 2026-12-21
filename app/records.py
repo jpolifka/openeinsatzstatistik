@@ -335,7 +335,7 @@ def notify_others(central_con, source, vehicles, origin, tenants, exclude=None, 
             differences = vehicle_differences(vehicles, incident, cfg) if deviations else []
             if differences:
                 notify(central_con, t.id, "deviation",
-                       f"Einsatz {incident['number'] or '–'}/{incident['year']} vom {format_date(incident['started_at'])}: "
+                       f"Einsatz {store.number_label(incident['number'], incident['year'])} vom {format_date(incident['started_at'])}: "
                        f"{origin} weicht ab – " + "; ".join(_difference_text(d) for d in differences),
                        record_id, f"{t.slug}:{incident['id']}", incident["year"], email)
         elif not pending:

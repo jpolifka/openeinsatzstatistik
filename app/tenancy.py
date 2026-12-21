@@ -58,6 +58,8 @@ def setup():
     for slug in slugs:
         db.setup(tenant_path(slug))
     _configs.clear()
+    from app import number_repair
+    number_repair.repair()               # vor lift_vg_defaults: entfernt die frühere Einstellung „numbering“
     lift_vg_defaults()
 
 
@@ -66,7 +68,7 @@ def setup():
 # ihrer Tabelle setting ist eine Abweichung, ohne Zeile gilt der Wert der VG, ohne den der Standard.
 # bks_code ist die Kennung der VG im BKS-Bericht (NR#.ABC in „FW NR#.ABC 02“).
 INHERITED = ("bks_code", "control_center", "control_center_2", "places", "plan_min_level", "response_limits", "default_limit",
-             "second_limit", "day_hours", "numbering", "colors")
+             "second_limit", "day_hours", "colors")
 # Nur je Wehr: station ist die Standortnummer (02 in „FW NR#.ABC 02“). unit_prefix, own_prefix und unit_marker
 # stehen nur bei älteren Einrichtungen, deren Präfixe sich nicht aus Kennung und Standort ergeben.
 TENANT_ONLY = ("station", "plan_places", "substitutes", "response_plan_public", "unit_prefix", "own_prefix",

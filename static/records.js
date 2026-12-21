@@ -174,7 +174,7 @@ const findingValue = (v) => v == null || v === "" ? "–" : esc(v);
 
 function recordDetail(entry) {
   const reports = entry.incidents.map((i) => `<tr>
-      <td>${esc(i.tenant_name)}</td><td>${i.number ?? "–"}</td><td>${esc(i.keyword || "–")}</td>
+      <td>${esc(i.tenant_name)}</td><td>${esc(incidentNumber(i))}</td><td>${esc(i.keyword || "–")}</td>
       <td class="right">${i.people}</td><td>${i.bks_report_id ? esc(i.bks_report_id) : "–"}</td><td class="no-print">${incidentLink(i, "Einsatz öffnen")}</td></tr>`).join("");
   const findings = entry.findings.map((f) => `<tr>
       <td>${esc(f.tenant_name)}</td><td>${esc(FINDING_KINDS[f.kind] || f.kind)}</td><td>${findingValue(f.vehicle)}</td>
@@ -204,7 +204,7 @@ function renderRecords() {
   const shown = records.onlyOpen ? open : all;
   const rows = shown.map((entry) => {
     const id = entry.record.bks_record_id, expanded = records.expanded.has(id);
-    const tenants = entry.incidents.map((i) => `${esc(i.tenant_name)}${i.number != null ? " " + i.number : ""}`).join(", ");
+    const tenants = entry.incidents.map((i) => `${esc(i.tenant_name)} ${esc(incidentNumber(i))}`).join(", ");
     const pending = entry.findings.length && !entry.reviewed;
     const actions = `${entry.incidents.length ? incidentLink(entry.incidents[0], "Einsatz öffnen") : ""}
       ${pending ? `<button type="button" class="btn btn-light btn-small" data-review="${esc(id)}" data-done="1">Geprüft</button>` : ""}`;
@@ -331,7 +331,7 @@ function renderFees() {
   if (!r) { $("#fees-body").innerHTML = feeCalc.error ? errorBox(feeCalc.error) : ""; return; }
   const first = r.incidents[0];
   $("#fees-subtitle").textContent = `${formatDate(first.started_at)} · ${r.keyword} · ${first.description || ""}`;
-  const incidents = r.incidents.map((i) => `<tr><td>${esc(i.tenant)}</td><td>${i.number ?? "–"}</td>
+  const incidents = r.incidents.map((i) => `<tr><td>${esc(i.tenant)}</td><td>${esc(incidentNumber(i))}</td>
     <td>${formatDate(i.started_at)} ${formatTime(i.started_at)} – ${formatTime(i.ended_at)}</td><td>${esc(i.place || "–")}</td></tr>`).join("");
   const positions = r.positions.map((p) => `<tr class="fee-${p.kind}">
     <td>${esc(p.tenant || "")}</td><td>${esc(p.label)}</td><td class="right">${p.count ?? ""}</td>

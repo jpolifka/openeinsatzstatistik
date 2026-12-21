@@ -162,7 +162,7 @@ function matchesFilter(e) {
   if (f.late && !isLate(e, Number(f.late))) return false;
   const query = state.query.trim().toLowerCase();
   if (!query) return true;
-  const text = [e.number, e.keyword, `${e.keyword}.${e.subcode}`, keywordName(e), e.description, e.place, e.unit_leader,
+  const text = [incidentNumber(e), e.keyword, `${e.keyword}.${e.subcode}`, keywordName(e), e.description, e.place, e.unit_leader,
     formatDate(e.started_at), e.filename, ...e.people.map((p) => p.name)].join(" ").toLowerCase();
   return query.split(/\s+/).every((t) => text.includes(t));
 }
@@ -182,6 +182,37 @@ function visibleIncidents() {
     const order = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "de", { numeric: true });
     return (descending ? -order : order) || (b.started_at || "").localeCompare(a.started_at || "");
   });
+}
+
+// Lücken in den Einsatz-Nr. des Jahres je Wehr -> [{tenant, missing: "4, 9–12", without: 2}]
+function numberGaps(list) {
+  const byTenant = new Map();
+  for (const e of list) {
+    if (!byTenant.has(e.tenant)) byTenant.set(e.tenant, []);
+    byTenant.get(e.tenant).push(e.number);
+  }
+  return [...byTenant].map(([tenant, numbers]) => {
+    const present = [...new Set(numbers.filter((n) => n != null))].sort((a, b) => a - b);
+    const ranges = [];
+    let next = 1;
+    for (const n of present) {
+      if (n > next) ranges.push(n - 1 === next ? `${next}` : `${next}–${n - 1}`);
+      next = n + 1;
+    }
+    const missing = ranges.length > 12 ? `${ranges.slice(0, 12).join(", ")}, …` : ranges.join(", ");
+    return { tenant, missing, without: numbers.filter((n) => n == null).length };
+  }).filter((g) => g.missing || g.without);
+}
+
+// Prüfhinweis über der Liste: fehlende Nr. und Einsätze ohne Nr. (in der Gesamtansicht je Wehr)
+function renderNumberGaps(list) {
+  const names = Object.fromEntries((config.tenants || []).map((t) => [t.slug, t.name]));
+  const lines = numberGaps(list).map((g) => {
+    const parts = [g.missing ? `Fehlende Nr.: ${g.missing}` : "", g.without ? `${plural(g.without, "Einsatz", "Einsätze")} ohne Nr.` : ""];
+    return `${config.vg ? `<b>${esc(names[g.tenant] || g.tenant)}:</b> ` : ""}${parts.filter(Boolean).join(" · ")}`;
+  });
+  $("#number-gaps").innerHTML = lines.join("<br>");
+  $("#number-gaps").hidden = !lines.length;
 }
 
 // Kopf der Liste: Sortierung, Filter aus der Auswertung, Prüfhinweise
@@ -236,6 +267,7 @@ function renderIncidents() {
     `<button type="button" data-category="${c.code}" class="${state.category === c.code ? "active" : count(c.code) ? "" : "empty"}" aria-pressed="${state.category === c.code}" ${c.code !== "all" ? `data-tip="${c.name}"` : ""}>${c.code === "all" ? c.name : c.code}<span class="count">${count(c.code)}</span></button>`).join("");
 
   renderListControls(list);
+  renderNumberGaps(list);
   // Auch bei leerer Liste (anderes Jahr): „Alle Einsätze löschen“ kann alle Jahre betreffen
   const bulk = can("incidents.bulk_delete") || list.some((e) => e.can_bulk_delete);
   if (!bulk) state.selecting = false;
@@ -260,7 +292,7 @@ function renderIncidents() {
     const arrival = e.arrival_min == null ? `<span class="muted">–</span>`
       : `<span class="arrival ${e.on_time ? "" : "late"}" data-tip="${e.on_time ? "innerhalb" : "nicht innerhalb"} von ${limit} Minuten">${minutes(e.arrival_min)}${lateMark(!e.on_time, limit)}</span>`;
     return `<tr class="row ${open ? "open" : ""}" data-id="${e.id}">
-      <td>${selecting && e.can_bulk_delete ? `<label class="select-box"><input type="checkbox" data-select="${esc(e.id)}" ${state.selected.has(e.id) ? "checked" : ""} aria-label="Einsatz ${esc(e.number ?? "ohne Nummer")} vom ${formatDate(e.started_at)} auswählen"></label>` : ""}<button type="button" class="btn btn-light btn-small" aria-expanded="${open}" aria-label="Details zu Einsatz ${esc(e.number ?? "ohne Nummer")}">${orDash(e.number)}</button></td>
+      <td>${selecting && e.can_bulk_delete ? `<label class="select-box"><input type="checkbox" data-select="${esc(e.id)}" ${state.selected.has(e.id) ? "checked" : ""} aria-label="Einsatz ${esc(incidentNumber(e))} vom ${formatDate(e.started_at)} auswählen"></label>` : ""}<button type="button" class="btn btn-light btn-small" aria-expanded="${open}" aria-label="Details zu Einsatz ${esc(incidentNumber(e))}">${esc(incidentNumber(e))}</button></td>
       <td><div>${formatDate(e.started_at)}</div><div class="time">${weekdayShort(e.started_at)} ${formatTime(e.started_at)}${e.weekend_or_holiday ? " · WE/FT" : ""}</div></td>
       <td><span class="keyword ${categoryOf(e.keyword).toLowerCase()}" ${keywordName(e) ? `data-tip="${esc(keywordName(e))}"` : ""}>${esc(e.keyword)}${e.subcode ? "." + esc(e.subcode) : ""}</span></td>
       <td><div class="incident-title">${esc(e.description)}${todoReasons(e).length ? ` <span class="todo-mark" role="img" aria-label="Zu erledigen: ${esc(todoReasons(e).join(", "))}" data-tip="${esc(todoReasons(e).join("\n"))}">●</span>` : ""}</div><div class="incident-place">${withTenant ? `<span class="tenant-badge">${esc(tenantNames[e.tenant] || e.tenant)}</span>` : ""}${esc(e.place)}</div></td>
