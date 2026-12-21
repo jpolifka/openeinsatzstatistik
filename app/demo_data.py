@@ -781,7 +781,7 @@ def seed_data(today=None):
     for key, tenant in tenants.items():
         with db.connection(tenancy.tenant_path(tenant["slug"])) as con:
             by_year = {}
-            for spec in sorted((s for s in plans[key] if not s.get("not_written")), key=lambda s: s["start"]):
+            for spec in sorted(plans[key], key=lambda s: s["start"]):
                 by_year.setdefault(spec["start"].year, []).append(spec)
             for specs in by_year.values():
                 number = 0
@@ -789,7 +789,8 @@ def seed_data(today=None):
                     if spec["number"] == "auto":
                         number += 1
                         spec["number"] = number
-                    spec["id"] = writer.write(con, tenant, tenant["members"], spec, spec["number"])
+                    if not spec.get("not_written"):     # nicht erfasster Bericht: seine Nr. fehlt in der Liste (Lücke)
+                        spec["id"] = writer.write(con, tenant, tenant["members"], spec, spec["number"])
 
     # 4. Zentrale: Stammdatensätze, Berichtsverzeichnis, Hinweise
     with tenancy.central() as con:

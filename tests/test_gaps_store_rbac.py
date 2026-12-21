@@ -27,10 +27,6 @@ def test_member_found_by_stored_name_is_reused(con):
     assert members.find_or_create("Muster", "Max") == first
 
 
-def test_renumber_ignores_missing_year(con):
-    assert store.renumber(con, None) == []
-
-
 def test_leader_names(con):
     incident_id = store.create_incident(con, {**FIELDS, "unit_leader": "M. Muster"}, source="pdf")
     leaders = store.LeaderNames(con)

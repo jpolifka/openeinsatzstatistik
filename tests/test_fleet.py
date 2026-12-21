@@ -156,7 +156,7 @@ def test_empty_attendance_is_no_warning_when_updating_a_recorded_incident(make_c
                 con.execute("DELETE FROM attendance")
         r = _read()
         r["people"] = []
-        report.check_plausibility(r, CFG)
+        report.check_plausibility(r)
         assert "Anwesenheitsliste leer" in r["warnings"]
         data = importing.preview_json(r, a.selected, a)
         assert data["existing"] and "Anwesenheitsliste leer" not in data["warnings"]

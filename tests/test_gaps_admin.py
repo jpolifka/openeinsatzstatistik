@@ -5,7 +5,7 @@ import io
 import openpyxl
 import pytest
 
-from app import db, records, tenancy, tenant_lifecycle
+from app import records, tenancy, tenant_lifecycle
 from app.tenant_config import TenantConfig
 from conftest import grant, make_tenant
 from test_admin import _as, _fleet_payload, _settings, world  # noqa: F401  (Fixture world)
@@ -16,7 +16,6 @@ from test_admin import _as, _fleet_payload, _settings, world  # noqa: F401  (Fix
     ({"places": [{"name": " "}]}, "eindeutigen Namen"),
     ({"places": [{"name": "Altenau"}, {"name": "altenau"}]}, "eindeutigen Namen"),
     ({"plan_min_level": 9}, "Mindest-Alarmstufe"),
-    ({"numbering": "zufall"}, "Nummerierung"),
     ({"unit_marker": "", "own_prefix": "2/"}, "Eigener Präfix"),
     ({"fleet": [{"call_sign": "02/45", "replaced_by": "02/99"}]}, "Nachfolger"),
 ])
@@ -24,18 +23,6 @@ def test_more_invalid_settings(world, change, message):
     _as(world, "lead@example.org")
     response = world.put("/api/admin/wehr-a1/settings", json={**_settings(world), **change})
     assert response.status_code == 422 and message in response.json()["detail"], response.text
-
-
-def test_numbering_by_date_renumbers_existing_years(world):
-    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
-        for number, day in ((7, "2025-05-01"), (9, "2025-02-01")):
-            con.execute("INSERT INTO incident (year, number, started_at, source) VALUES (2025, ?, ?, 'pdf')",
-                        (number, f"{day}T10:00:00"))
-    _as(world, "lead@example.org")
-    assert world.put("/api/admin/wehr-a1/settings", json={**_settings(world), "numbering": "by_date"}).status_code == 200
-    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
-        rows = con.execute("SELECT number FROM incident ORDER BY started_at").fetchall()
-    assert [r[0] for r in rows] == [1, 2]
 
 
 def test_settings_without_plan_release_keep_release_state(world):

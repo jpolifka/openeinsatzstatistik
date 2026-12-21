@@ -30,7 +30,7 @@ function memberIncidents(member) {
     <tbody>${rows.map((e) => {
       const p = e.people.find((x) => x.id === member.id);
       return `<tr class="link-row" data-open-incident="${esc(e.id)}" tabindex="0">
-        <td>${e.number ?? "–"}</td><td>${formatDate(e.started_at)} ${formatTime(e.started_at)}</td>
+        <td>${esc(incidentNumber(e))}</td><td>${formatDate(e.started_at)} ${formatTime(e.started_at)}</td>
         <td>${esc(e.keyword)}${e.subcode ? "." + esc(e.subcode) : ""}</td><td>${esc(e.description || "–")}</td>
         <td>${esc(p.vehicle || "–")}</td><td>${esc(p.role || "–")}</td></tr>`;
     }).join("")}</tbody></table></div>`;

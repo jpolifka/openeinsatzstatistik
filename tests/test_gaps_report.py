@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Randfälle der Ableitung, der Prüfhinweise und des Abgleichs in report.py."""
 import copy
-import dataclasses
 import datetime as dt
 
 from app import report
@@ -33,13 +32,14 @@ def test_plausibility_checks():
     r["started_at"], r["ended_at"] = dt.datetime(2025, 3, 12, 10), dt.datetime(2025, 3, 12, 9)
     r["people"] = []
     r["number"] = None
-    report.check_plausibility(r, dataclasses.replace(CFG, numbering="bks"))
+    report.check_plausibility(r)
     assert any("vor Einsatzbeginn" in w for w in r["warnings"])
     assert "Anwesenheitsliste leer" in r["warnings"]
     assert "Einsatzbericht-Nr. nicht erkannt" in r["warnings"]
     r["warnings"].clear()
     r["ended_at"] = r["started_at"] + dt.timedelta(hours=report.MAX_DURATION_HOURS + 1)
-    report.check_plausibility(r, dataclasses.replace(CFG, numbering="by_date"))
+    r["number"] = 3
+    report.check_plausibility(r)
     assert any("über" in w for w in r["warnings"])
     assert "Einsatzbericht-Nr. nicht erkannt" not in r["warnings"]
 

@@ -17,8 +17,8 @@ const HELP_SECTIONS = [
     entries: {
       number: {
         title: "Nr.",
-        short: "Laufende Einsatznummer im Jahr (z. B. 54 für 54-26).",
-        text: "Laufende Einsatznummer innerhalb des Jahres, wie im Dateinamen des Berichts (<i>54-26_B2_…pdf</i> → 54). Ob ein Einsatz schon erfasst ist, erkennt die App an der Nummer des Berichts im BKS-Portal, bei älteren Einsätzen an Nr. und Jahr. Ein erneut eingelesener Bericht aktualisiert dann den erfassten Einsatz. Fehlt die Nr. im Bericht, vergibt die App die nächste freie. Ist in der Verwaltung „nach Datum durchnummerieren“ eingestellt, vergibt die App alle Nummern selbst nach dem Einsatzbeginn – ein später eingelesener Einsatz rückt an seine Stelle.",
+        short: "Laufende Einsatznummer im Jahr (z. B. 54 für 54-26); „xx/26“, wenn keine erkannt wurde.",
+        text: "Laufende Einsatznummer innerhalb des Jahres, wie im Dateinamen des Berichts (<i>54-26_B2_…pdf</i> → 54). Ob ein Einsatz schon erfasst ist, erkennt die App an der Nummer des Berichts im BKS-Portal, bei älteren Einsätzen an Nr. und Jahr. Ein erneut eingelesener Bericht aktualisiert dann den erfassten Einsatz. Die App erfindet keine Nummern: Ist im Bericht (und vorn im Dateinamen) keine erkennbar oder gehört sie schon einem anderen Einsatz (das BKS zählt Haupt- und Nebenberichte getrennt), bleibt sie leer und wird als <i>xx/Jahr</i> angezeigt, z. B. „xx/26“. Sie lässt sich in der Vorschau oder unter „Bearbeiten“ eintragen. Über der Einsatzliste stehen die im Jahr fehlenden Nummern und die Zahl der Einsätze ohne Nr. – als Prüfhinweis, z. B. auf noch nicht eingelesene Berichte.",
       },
       started_at: {
         title: "Beginn",
@@ -586,7 +586,7 @@ const HELP_SECTIONS = [
       admin_vg_defaults: {
         title: "Vorgaben der VG",
         short: "Einstellungen, die für alle Wehren der VG gelten.",
-        text: "Bei gewählter Verbandsgemeinde legen <b>Allgemein</b>, <b>BKS-Kennung</b> und <b>Orte & Zeitgrenzen</b> die Vorgaben für alle Wehren der VG fest: Farben, Kennung im BKS-Bericht, FEZ, Nummerierung, Orte, Alarmstufe, Zeitgrenzen und Tagesstunden. Je Wehr kommen ihr Standort und ihr Ausrückebereich dazu. Eine neue Wehr übernimmt alle Vorgaben. Eine Wehr kann bei sich abweichen – bei gewählter Wehr steht an jedem Wert „von der VG“ oder „abweichend von der VG“ mit „VG-Wert übernehmen“. Abweichungen sind in der Verbandsgemeinde unter dem jeweiligen Wert aufgeführt; ändert die VG ihre Vorgabe auf denselben Wert, entfällt die Abweichung.",
+        text: "Bei gewählter Verbandsgemeinde legen <b>Allgemein</b>, <b>BKS-Kennung</b> und <b>Orte & Zeitgrenzen</b> die Vorgaben für alle Wehren der VG fest: Farben, Kennung im BKS-Bericht, FEZ, Orte, Alarmstufe, Zeitgrenzen und Tagesstunden. Je Wehr kommen ihr Standort und ihr Ausrückebereich dazu. Eine neue Wehr übernimmt alle Vorgaben. Eine Wehr kann bei sich abweichen – bei gewählter Wehr steht an jedem Wert „von der VG“ oder „abweichend von der VG“ mit „VG-Wert übernehmen“. Abweichungen sind in der Verbandsgemeinde unter dem jeweiligen Wert aufgeführt; ändert die VG ihre Vorgabe auf denselben Wert, entfällt die Abweichung.",
       },
       admin_bks: {
         title: "BKS-Kennung",

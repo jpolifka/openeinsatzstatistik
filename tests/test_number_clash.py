@@ -15,12 +15,14 @@ def test_other_incident_with_same_number_is_neither_matched_nor_rejected(make_cl
     assert first["number"] == 17
     data = _read(client, monkeypatch, MAIN, name="b.pdf")
     assert data["reports"][0]["existing"] is None                 # anderer Stammdatensatz und Bericht: kein Treffer über die Nr.
+    assert data["reports"][0]["number"] is None                   # die Vorschau zeigt, was gespeichert wird
     saved = client.post("/api/reports/accept", json={"token": data["token"], "filename": "b.pdf", "fields": {
         "number": 17}})
     assert saved.status_code == 200
     saved = saved.json()
-    assert saved["number"] == 18                                  # nächste freie Nr. des Jahres
-    assert any("17/25" in w and "nächste freie Nr. 18" in w for w in saved["warnings"])
+    assert saved["number"] is None                                # belegt: bleibt leer, die App erfindet keine
+    assert [w for w in saved["warnings"] if "17/25 ist schon" in w] == [
+        "Einsatzbericht-Nr. 17/25 ist schon für einen anderen Einsatz vergeben – bleibt leer"]
 
 
 def test_user_chosen_clashing_number_is_still_rejected(make_client, monkeypatch):

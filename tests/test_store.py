@@ -158,7 +158,7 @@ def test_manual_edit_survives_reimport(con):
 
 
 def test_begin_immediate_serializes_number_assignment(tmp_path):
-    """Zwei Schreiber, die die nächste Nummer lesen und speichern, bekommen verschiedene Nummern."""
+    """Zwei Schreiber mit derselben Nr.: Prüfen und Speichern sind eine Sperre, der zweite bleibt ohne."""
     import threading
     from app import db
     path = str(tmp_path / "n.db")
@@ -169,11 +169,11 @@ def test_begin_immediate_serializes_number_assignment(tmp_path):
         barrier.wait()
         with db.connection(path) as con:
             con.execute("BEGIN IMMEDIATE")
-            n = store.next_number(con, 2026)
+            n = None if store.find_incident(con, 2026, 1) else 1
             con.execute("INSERT INTO incident (year, number, source) VALUES (2026, ?, 'test')", (n,))
             numbers.append(n)
 
     threads = [threading.Thread(target=take) for _ in range(2)]
     [t.start() for t in threads]
     [t.join() for t in threads]
-    assert sorted(numbers) == [1, 2]
+    assert sorted(numbers, key=str) == [1, None]

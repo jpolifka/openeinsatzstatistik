@@ -3,12 +3,11 @@
 
 Aufbau: VG A mit den Wehren A1 und A2, VG B mit der Wehr B1; je Wehr Einsätze in 2024 und 2025.
 """
-import dataclasses
 
 import pytest
 
 from app import db, rbac, store, tenancy
-from conftest import CFG, grant, login, make_tenant
+from conftest import grant, login, make_tenant
 
 USERS = {  # Adresse -> (Rolle, Bereich)
     "lead@example.org": ("lead", "A1"),
@@ -86,17 +85,6 @@ def test_bulk_delete_checks_every_incident_first(world):
     assert _count("wehr-a1") == 3
     response = client.post("/api/incidents/delete", json=_items(ids["wehr-a1"][1:]))
     assert response.json() == {"deleted": 2} and _count("wehr-a1", 2025) == 0 and _count("wehr-a1", 2024) == 1
-
-
-def test_bulk_delete_renumbers_by_date(world):
-    client, _ = world
-    _, c1 = make_tenant("wehr-c1", "vg-c", cfg=dataclasses.replace(CFG, numbering="by_date"))
-    grant("lead-c@example.org", "lead", c1)
-    ids = _incidents("wehr-c1")
-    _as(client, "lead-c@example.org", scope="t:wehr-c1")
-    assert client.post("/api/incidents/delete", json=_items(ids[1:2])).status_code == 200
-    with db.connection(tenancy.tenant_path("wehr-c1")) as con:
-        assert [i["number"] for i in store.load_incidents(con, year=2025)] == [1]
 
 
 def test_bulk_delete_across_tenants_in_vg_overview(world):

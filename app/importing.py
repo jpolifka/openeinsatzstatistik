@@ -458,7 +458,7 @@ def after_import(a, tenant, r, incident_id, updated, job_id=None):
         records.close_notices(con, tenant.id, r.get("bks_record_id"), ("missing", "pending"))
         if a.email and not a.is_member(tenant):
             started = records.format_date(r.get("started_at"))
-            number = f"{r['number']}/{r['started_at']:%y}" if r.get("number") and r.get("started_at") else "ohne Nr."
+            number = f"{r.get('number') or 'xx'}/{r['started_at']:%y}" if r.get("started_at") else "xx"
             records.notify(con, tenant.id, "import",
                            f"Einsatz {number} vom {started} ({r.get('reported_as') or '–'}) von {a.email} "
                            f"{'aktualisiert' if updated else 'eingelesen'}.",
@@ -497,11 +497,9 @@ def preview_json(r, tenant, a):
                 if action == "master" else "Nach Bestätigung zur Übernahme an die zuständige Wehr weitergeben."}
     cfg = tenant.config.with_new_vehicles(report.new_fleet_vehicles(r), r.get("day"))
     with tenant.connection() as con:
-        incident, existing = report.preview(con, r, numbered=tenant.config.numbering != "by_date")
+        incident, existing = report.preview(con, r)
         result = incident_json(incident, store.LeaderNames(con), tenant, cfg=cfg)
     r["_existing_id"] = existing["id"] if existing else None
-    if existing and tenant.config.numbering == "by_date":
-        result["number"] = existing["number"]      # erfasst ist die von der App vergebene Nr., nicht die des Berichts
     if existing:
         # Beim Aktualisieren bleibt die erfasste Anwesenheit, wenn der Bericht keine liefert: kein Prüfhinweis
         result["warnings"] = [w for w in result["warnings"] if w != "Anwesenheitsliste leer"]

@@ -23,6 +23,7 @@ function setup() {
     reportError: async (title, err) => { errors.push({ title, message: err.message }); },
     noticeBox: (kind, title, text = "") => `${kind}|${title}|${text}`,
     ICON_CHECK: "", ICON_ERROR: "",
+    incidentNumber: (e) => e.number ?? "xx/25", incidentRef: (e) => e.number != null ? `${e.number}/${e.year}` : "xx/25",
     readForm: () => ({ description: "Korrektur" }),
     apiJson: async (...args) => { calls.push(args); return { number: 1, year: 2025 }; },
   });
@@ -133,20 +134,6 @@ test("Fehler beim Übernehmen nennt den Bericht und lässt die Vorschau offen", 
   assert.ok(!r.saved);
   assert.match(r.failure.title, /5\/2025 \(a\.xlsx\) wurde nicht übernommen/);
   assert.match(r.failure.text, /Revision veraltet/);
-});
-
-test("Umnummerierte Einsätze: übrige Vorschauen übernehmen die neue Revision, andere Änderungen bleiben Konflikt", async () => {
-  const { context, calls } = setup();
-  context.apiJson = async (...args) => { calls.push(args); return { number: 1, year: 2025, renumbered: [{ id: "w:2", revision: 4 }, { id: "w:3", revision: 9 }] }; };
-  context.state.upload = { token: "t", reports: [
-    { filename: "a.xlsx", warnings: [], people: [] },
-    { filename: "b.xlsx", warnings: [], people: [], replace: true, existing: { id: "w:2", revision: 3, differences: [] } },   // nur umnummeriert
-    { filename: "c.xlsx", warnings: [], people: [], replace: true, existing: { id: "w:3", revision: 5, differences: [] } }] };  // zwischendurch anders geändert
-  await context.acceptReport(0);
-  assert.equal(context.state.upload.reports[1].existing.revision, 4);
-  assert.equal(context.state.upload.reports[2].existing.revision, 5);
-  await context.acceptReport(1);
-  assert.equal(calls[1][2].revision, 4);
 });
 
 test("Ein bereits gespeicherter Bericht wird nie ein zweites Mal gesendet", async () => {

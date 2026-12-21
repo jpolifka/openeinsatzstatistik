@@ -6,6 +6,14 @@
 // noch ein Eintrag hinzu, bekommt er `version` ("JJJJ-MM-TT.2", dann .3 …); ohne `version` gilt das Datum.
 const CHANGELOG = [
   {
+    date: "2026-12-21",
+    items: [
+      "<b>Einsatznummern kommen nur noch aus dem Bericht:</b> Wird keine erkannt oder ist sie schon vergeben, bleibt sie leer und erscheint als „xx/26“ (xx/Jahr). Vorher vergab die App die „nächste freie“, wodurch ein einziger Lesefehler alle folgenden Nummern verschieben konnte. Die Einstellung „nach Datum durchnummerieren“ gibt es nicht mehr.",
+      "<b>Bestehende Einsätze wurden korrigiert:</b> Von der App vergebene Nummern sind wieder durch die Nummer aus dem Bericht ersetzt, soweit erkennbar. Von Hand geänderte Nummern sind geblieben. Bitte prüfen Sie die Liste. Selbst eingetragene Angaben im persönlichen Atemschutz-Nachweis behalten die alte Nummer.",
+      "<b>Lücken auf einen Blick:</b> Über der Einsatzliste stehen die im Jahr fehlenden Nummern und wie viele Einsätze noch keine haben. Das BKS-Portal zählt Haupt- und Nebenberichte getrennt, deshalb kann eine Lücke auch echt sein.",
+    ],
+  },
+  {
     date: "2026-12-16",
     items: [
       "<b>Frischere Bedienung:</b> Beim Wechsel von Reitern und Auswahlleisten (z. B. Einsatzart) gleitet die Markierung zum gewählten Eintrag. Ein/Aus-Einstellungen sind jetzt Schalter statt Kästchen. Das Suchfeld hat eine Lupe und wird beim Hineinklicken breiter. Wer im System „Bewegung reduzieren“ eingestellt hat, sieht alles ohne Animation.",

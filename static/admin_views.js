@@ -7,7 +7,7 @@
 // ------------------------------------------------------------ Vererbung: von der VG / abweichend
 const INHERITED_LABELS = { bks_code: "Kennung der VG", control_center: "FEZ 1", control_center_2: "FEZ 2", places: "Orte",
   plan_min_level: "Alarmstufe", response_limits: "Zeitgrenzen", default_limit: "Standardgrenze",
-  second_limit: "zweite Grenze", day_hours: "Tag", numbering: "Nummerierung", colors: "Farben" };
+  second_limit: "zweite Grenze", day_hours: "Tag", colors: "Farben" };
 
 const sameValue = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -22,7 +22,6 @@ function ownValue(key) {
 function inheritedValueText(key, value) {
   if (value === null || value === undefined || (Array.isArray(value) && !value.length)) return "–";
   if (key === "day_hours") return `${value[0]}–${value[1]} Uhr`;
-  if (key === "numbering") return value === "by_date" ? "nach Datum" : "aus dem Bericht";
   if (key === "colors") return value.brand || "Standard";
   if (key === "response_limits") return `${value.join(", ")} Min.`;
   if (["default_limit", "second_limit"].includes(key)) return `${value} Min.`;
@@ -435,11 +434,6 @@ function parseResultList(items) {
     : `<p class="message message-error">Kein Funkrufname (z. B. FL NR#.ABC 02/45-01) und keine Einheit (z. B. FW NR#.ABC 02) gefunden.</p>`;
 }
 
-const numberingOptions = (value, bind) => `<select data-bind="${bind}">
-        <option value="bks" ${value === "bks" ? "selected" : ""}>aus dem Bericht (fehlt sie: nächste freie)</option>
-        <option value="by_date" ${value === "by_date" ? "selected" : ""}>nach Datum durchnummerieren</option></select>`;
-const NUMBERING_HINT = "Nach Datum: Die App nummeriert alle Einsätze eines Jahres nach dem Beginn; ein später eingelesener Einsatz (z. B. eine selbst angelegte Brandsicherheitswache) rückt an seine Stelle, die folgenden Nummern verschieben sich. Beim Speichern werden alle Jahre neu nummeriert.";
-
 function bksSection() {
   const s = admin.settings;
   const result = admin.parseResult;
@@ -457,9 +451,6 @@ function bksSection() {
     <p class="small muted" id="bks-derived">${bksDerived(s)}</p>
     ${parseTestField()}
     ${parseResultList(items)}
-    <h3 class="section-gap">Einsatznummern ${inheritNote("numbering")}</h3>
-    <div class="form-grid">${adminField("Nummerierung", numberingOptions(s.numbering, "numbering"), "span-3")}</div>
-    <p class="small muted">${NUMBERING_HINT}</p>
     ${saveButton()}`;
 }
 
@@ -486,10 +477,6 @@ function vgBksSection() {
     ${overridesNote("bks_code", "control_center", "control_center_2")}
     ${parseTestField()}
     ${parseResultList(items)}
-    <h3 class="section-gap">Einsatznummern</h3>
-    <div class="form-grid">${adminField("Nummerierung", numberingOptions(d.numbering, "numbering"), "span-3")}</div>
-    <p class="small muted">${NUMBERING_HINT}</p>
-    ${overridesNote("numbering")}
     ${saveButton()}`;
 }
 

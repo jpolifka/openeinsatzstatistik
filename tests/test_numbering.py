@@ -1,29 +1,16 @@
 # -*- coding: utf-8 -*-
-"""Einsatznummern je Wehr (aus dem Bericht bzw. nach Datum) und Freigabe des Bedarfsplans."""
+"""Einsatznummern je Wehr (nur aus dem Bericht) und Freigabe des Bedarfsplans."""
 from app import pdf_report
-import dataclasses
 
 import pytest
 
 from app import db, store, tenancy
-from conftest import CFG, grant, login, make_tenant
+from conftest import grant, login, make_tenant
 from test_report import FULL, LEFT
 
 
 def _incident(con, number, start):
     return store.create_incident(con, {"number": number, "started_at": start, "keyword": "B1"}, source="pdf")
-
-
-def test_renumber_by_date(con):
-    late = _incident(con, 1, "2025-05-01T10:00:00")
-    early = _incident(con, 2, "2025-03-01T10:00:00")
-    _incident(con, 7, "2024-12-31T10:00:00")
-    fire_watch = _incident(con, 3, "2025-04-01T10:00:00")      # später eingelesene BSW
-    store.renumber(con, 2025)
-    numbers = {r["id"]: r["number"] for r in con.execute("SELECT id, number FROM incident WHERE year = 2025")}
-    assert numbers == {early: 1, fire_watch: 2, late: 3}
-    assert store.next_number(con, 2025) == 4 and store.next_number(con, 2026) == 1
-    assert con.execute("SELECT number FROM incident WHERE year = 2024").fetchone()[0] == 7
 
 
 def _read(client, monkeypatch, text, name="bericht.pdf"):
@@ -36,50 +23,64 @@ def _accept(client, data, **fields):
                                                      "fields": fields}).json()
 
 
-def test_missing_number_gets_next_free(make_client, monkeypatch):
+def _report(ident, number, day):
+    """Bericht mit eigener Kennung im BKS-Portal; number=None: ohne erkennbare Einsatzbericht-Nr."""
+    text = FULL.replace("12.03.25", day).replace("Einsatzbericht-Nr.: 17/25\n",
+                                                 f"Einsatzbericht-Nr.: {number}/25\n" if number else "")
+    return f"Hauptbericht {4700 + ident}\nDatensatz: {900 + ident}\n" + text
+
+
+def test_unreadable_number_stays_empty_and_shifts_nothing(make_client, monkeypatch):
+    """Der zuerst eingelesene Bericht ohne Nr. darf den folgenden keine Nummern wegnehmen."""
     make_tenant("wehr-a1")
     client = make_client()
-    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
-        _incident(con, 16, "2025-01-01T10:00:00")
+    data = _read(client, monkeypatch, _report(4, None, "04.03.25"))
+    assert data["reports"][0]["number"] is None
+    assert "Einsatzbericht-Nr. nicht erkannt" in data["reports"][0]["warnings"]
+    assert _accept(client, data)["number"] is None
+    assert _accept(client, _read(client, monkeypatch, _report(5, None, "08.03.25")))["number"] is None   # mehrere ohne Nr.
+    saved = [_accept(client, _read(client, monkeypatch, _report(n, n, f"0{n + 4}.03.25")))["number"] for n in (1, 2, 3)]
+    assert saved == [1, 2, 3]
+
+
+def test_number_can_be_entered_in_the_preview_and_survives_reading_again(make_client, monkeypatch):
+    make_tenant("wehr-a1")
+    client = make_client()
+    text = _report(4, None, "04.03.25")
+    saved = _accept(client, _read(client, monkeypatch, text))
+    edited = client.put(f"/api/incidents/{saved['id']}", json={"revision": saved["revision"], "number": 4}).json()
+    assert edited["number"] == 4
+    again = _read(client, monkeypatch, text)["reports"][0]
+    assert again["number"] == 4 and not [d for d in again["existing"]["differences"] if d["field"] == "Nr."]
+    # Liefert ein neuer Bericht eine andere Nr., bleibt die von Hand eingetragene
+    other = _read(client, monkeypatch, _report(4, 8, "04.03.25"))["reports"][0]
+    assert other["number"] == 4 and other["existing"]
+
+
+def test_report_without_ids_is_matched_by_start_and_keyword(make_client, monkeypatch):
+    make_tenant("wehr-a1")
+    client = make_client()
     without = FULL.replace("Einsatzbericht-Nr.: 17/25\n", "")
     saved = _accept(client, _read(client, monkeypatch, without))
-    assert saved["number"] == 17
-    assert any("nächste freie Nr. 17" in w for w in saved["warnings"])
+    again = _read(client, monkeypatch, without)["reports"][0]
+    assert again["existing"]["id"] == saved["id"]                     # kein zweiter Einsatz
+    with_number = _read(client, monkeypatch, FULL)["reports"][0]      # später mit Nr. gelesen
+    assert with_number["existing"]["id"] == saved["id"] and with_number["number"] == 17
 
 
-def test_numbering_by_date(make_client, monkeypatch):
-    make_tenant("wehr-a1", cfg=dataclasses.replace(CFG, numbering="by_date"))
+def test_number_taken_by_another_incident_keeps_the_recorded_one_when_updating(make_client, monkeypatch):
+    make_tenant("wehr-a1")
     client = make_client()
-    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
-        later = _incident(con, 1, "2025-06-01T10:00:00")
-    data = _read(client, monkeypatch, FULL)                     # 12.03.2025, Nr. 17 im Bericht
-    assert "Einsatzbericht-Nr. nicht erkannt" not in data["reports"][0]["warnings"]
-    saved = _accept(client, data, number=99)
-    assert saved["number"] == 1                                  # vor dem Einsatz vom Juni
-    incidents = {i["id"]: i["number"] for i in client.get("/api/incidents?year=2025").json()["incidents"]}
-    assert incidents[f"wehr-a1:{later}"] == 2
-    # Bearbeiten ändert die Nr. nicht, ein neuer Beginn verschiebt den Einsatz
-    edited = client.put(f"/api/incidents/{saved['id']}", json={"revision": saved["revision"], "number": 5, "started_at": "2025-07-01T10:00",
-                                                           "ended_at": "2025-07-01T11:00"}).json()
-    assert edited["number"] == 2
-    revision = next(i["revision"] for i in client.get("/api/incidents?year=2025").json()["incidents"] if i["id"] == f"wehr-a1:{later}")
-    assert client.delete(f"/api/incidents/wehr-a1:{later}?revision={revision}").status_code == 200
-    assert [i["number"] for i in client.get("/api/incidents?year=2025").json()["incidents"]] == [1]
-
-
-def test_by_date_moves_incident_to_other_year_and_preview_ignores_report_number(make_client, monkeypatch):
-    make_tenant("wehr-a1", cfg=dataclasses.replace(CFG, numbering="by_date"))
-    client = make_client()
-    with db.connection(tenancy.tenant_path("wehr-a1")) as con:
-        first = _incident(con, 1, "2025-02-01T10:00:00")
-        _incident(con, 1, "2026-03-01T10:00:00")
-        for n in range(2, 18):                                   # Nr. 17/2025 gibt es, gehört aber zu einem anderen Einsatz
-            _incident(con, n, f"2025-02-{n:02d}T12:00:00")
-    data = _read(client, monkeypatch, FULL)                     # Bericht Nr. 17/25
-    assert data["reports"][0]["existing"] is None
-    moved = client.put(f"/api/incidents/wehr-a1:{first}", json={"revision": 0, "started_at": "2026-02-01T10:00"})
-    assert moved.status_code == 200 and (moved.json()["year"], moved.json()["number"]) == (2026, 1)
-    assert sorted(i["number"] for i in client.get("/api/incidents?year=2025").json()["incidents"]) == list(range(1, 17))
+    _accept(client, _read(client, monkeypatch, _report(1, 1, "01.03.25")))
+    second = _report(2, 2, "02.03.25")
+    _accept(client, _read(client, monkeypatch, second))
+    data = _read(client, monkeypatch, _report(2, 1, "02.03.25"))      # derselbe Bericht, jetzt mit Nr. 1
+    report_ = data["reports"][0]
+    assert report_["number"] == 2 and any("1/25 ist schon" in w for w in report_["warnings"])
+    saved = client.post("/api/reports/accept", json={
+        "token": data["token"], "filename": report_["filename"], "replace": True,
+        "revision": report_["existing"]["revision"], "fields": {"number": 1}}).json()
+    assert saved["number"] == 2
 
 
 @pytest.fixture

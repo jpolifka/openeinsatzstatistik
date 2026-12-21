@@ -149,7 +149,7 @@ def test_plausibility_without_start_or_end_adds_no_duration_warning():
     r = read()
     r["warnings"].clear()
     r["started_at"], r["ended_at"] = None, dt.datetime(2025, 3, 12, 11)
-    report.check_plausibility(r, CFG)
+    report.check_plausibility(r)
     assert not any("Einsatzende liegt vor" in w or "über" in w for w in r["warnings"])
 
 

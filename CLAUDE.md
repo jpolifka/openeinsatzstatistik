@@ -65,7 +65,7 @@ Jeder Endpunkt mit Einsatzdaten holt sich per `Depends(access)` ein `tenancy.Acc
 - Mit `replace` und verpflichtender `revision` als Aktualisierung des erfassten Einsatzes (gleiche ID; `store.replace_report_rows` ersetzt Fahrzeuge und Anwesenheit aus dem Bericht, Zeilen mit `manual = 1` bleiben). Unbekannte Personen werden als neue `member`-Zeilen angelegt.
 - Eine transaktionale Outbox mit minutengenauer Wiederholung ruft `importing.after_import` auf: Sie vermerkt den Bericht im zentralen Verzeichnis (`records.register_report`) und legt Hinweise an (`records.notify`, `records.notify_others`).
 
-**Revisionen:** `PUT`/`DELETE` auf Einsätze verlangen `revision` (fehlt → 428, zwischenzeitlich geändert → 409); `store.renumber` erhöht betroffene Revisionen. Migrationen sind append-only, ein neueres Schema verhindert Downgrades absichtlich.
+**Revisionen:** `PUT`/`DELETE` auf Einsätze verlangen `revision` (fehlt → 428, zwischenzeitlich geändert → 409). Migrationen sind append-only, ein neueres Schema verhindert Downgrades absichtlich.
 
 ### Module (`app/`)
 
@@ -73,7 +73,7 @@ Jeder Endpunkt mit Einsatzdaten holt sich per `Depends(access)` ein `tenancy.Acc
 - `domain.py`: Fachkonstanten, die **für alle Wehren** gelten (Funkrufnamenverzeichnis RLP mit `describe_call_sign`, Einsatzarten, Alarmstufen, Sonderstichworte B2.07/S1.00, Vorlage des Stichwortkatalogs), Standardwerte für neue Wehren (Zeitgrenzen 10/15 Min., Tag 06–18 Uhr) und der Link ins BKS-Portal (`BKS_REPORT_URL`).
 - `tenant_config.py`: `TenantConfig`, die **Fachkonfiguration einer Wehr**.
   - Fahrzeuge als `Vehicle` mit Dienstzeitraum und vollem Funkrufnamen aus dem BKS-Bericht `name` – Zuordnung über `block_of`/`is_own`; `call_sign` ist nur der Kurzname des Blocks, ältere Einträge ohne Namen über `unit_prefix`.
-  - Außerdem Ersatzfahrzeuge, BKS-Kennungen, Orte, Bedarfsplan-Orte, Zeitgrenzen, Stichwortkatalog, Nummerierung `numbering` „bks“/„by_date“ (mit `store.renumber`) und Freigabe `response_plan_public` (geprüft über `api.common.plan_visible`).
+  - Außerdem Ersatzfahrzeuge, BKS-Kennungen, Orte, Bedarfsplan-Orte, Zeitgrenzen, Stichwortkatalog und Freigabe `response_plan_public` (geprüft über `api.common.plan_visible`).
   - Regeln, die davon abhängen: `area_of`, `is_daytime`, `is_plan_relevant`, `substitute_label`.
   - Sie wird als `cfg` durch `report`, `metrics`, `excel_export` und `api.common.incident_json` gereicht, nie als Modul-Global gelesen. Die Oberfläche bekommt sie über `GET /api/config` (`client_config`) und hält keine eigenen Kopien.
 - `report.py`: Ableitungsregeln (Einsatzbeginn = früheste Alarmierung der eigenen Fahrzeuge `02/..`, EHF, Gerätehaus, Wochenende/Feiertag), Prüfhinweise und Umwandlung Bericht → Einsatz.
@@ -82,6 +82,7 @@ Jeder Endpunkt mit Einsatzdaten holt sich per `Depends(access)` ein `tenancy.Acc
   - Weitere Auswertungen aus den Berichtsangaben (alle aus `evaluate()`): `aborts` (Abbruchgründe, Gruppen über `domain.abort_kind`), `alarm_systems` (Brandmeldeanlagen je Nummer bzw. Objekt), `vehicle_usage` (alarmiert/ausgerückt/eingesetzt/nur bereit je Fahrzeug), `respiratory` (Atemschutz), `fire_course` (Zeit ab Eintreffen bis „Brand unter Kontrolle“/„Feuer aus“), `casualties`; `attendance_overview` zählt zusätzlich Funktionen und Atemschutz je Person.
   - Alle melden Abdeckung („n von N“); **NULL = nicht angegeben, nie null** (Altdaten bekommen die Angaben erst durch erneutes Einlesen).
 - `fees.py`: Gebührenordnungen je VG (`fee_schedule`, Fassungen mit `valid_from`) und `calculate` (Kostenersatz je Stammdatensatz über alle Wehren, nichts gespeichert). Fahrzeugtyp = `Vehicle.label`. Pflege mit `VG_FEES`, Berechnung mit `VG_RECORDS`. Werte der Satzung Bad Neustadt in `legacy.FEE_SCHEDULE_2024`.
+- **Einsatz-Nr.:** nur aus dem Bericht (`report.complete_number`), **nie selbst vergeben**: nicht erkennbar oder belegt → `NULL`, angezeigt als „xx/Jahr“ (`store.number_label`, im Frontend `incidentNumber`/`incidentRef`). Die Vorschau (`report.preview`) zeigt schon die Nr., die gespeichert wird; ohne Nr. erkennt `store.find_existing` den Einsatz an Beginn und Stichwort. `number_repair.py` hat früher vergebene Nummern beim Start einmalig zurückgesetzt.
 - `names.py`, `timeutil.py`, `holidays.py`: Namensvergleich, Zeitumwandlungen, Feiertage RLP.
 
 **Berichte lesen und schreiben**

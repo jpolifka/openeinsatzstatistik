@@ -19,9 +19,16 @@ TEXT_FIELDS = tuple(name for name in FIELDS if name not in INT_FIELDS + OPTIONAL
                     + ("started_at", "ended_at", "dispatch_number", "abort_reason"))
 
 
+def number_label(number, year):
+    """Einsatz-Nr. zum Anzeigen: "17/2025", ohne erkannte Nr. "xx/25"."""
+    if number is None:
+        return f"xx/{str(year)[-2:]}" if year else "xx"
+    return f"{number}/{year}"
+
+
 class DuplicateIncident(ValueError):
     def __init__(self, number, year, message=None):
-        super().__init__(message or f"Einsatz Nr. {number}/{year} ist bereits vorhanden.")
+        super().__init__(message or f"Einsatz Nr. {number_label(number, year)} ist bereits vorhanden.")
 
 
 def to_int(value):
@@ -197,11 +204,13 @@ def find_incident(con, year, number):
     return row["id"] if row else None
 
 
-def find_existing(con, bks_report_id, year, number, bks_record_id=None):
+def find_existing(con, bks_report_id, year, number, bks_record_id=None, started_at=None, keyword=None,
+                  subcode=None):
     """Erfasster Einsatz zu einem Bericht: über den Bericht im BKS-Portal, dann über den Stammdatensatz
     (eine Wehr erfasst je Stammdatensatz einen Einsatz; weitere Berichte dazu sind Duplikate), sonst
     über Jahr und Nr. – außer der Einsatz dort gehört nachweislich zu einem anderen Stammdatensatz bzw. Bericht
-    (das BKS zählt Haupt- und Nebenberichte getrennt, dieselbe Nr. kann zwei Einsätze meinen)."""
+    (das BKS zählt Haupt- und Nebenberichte getrennt, dieselbe Nr. kann zwei Einsätze meinen). Fehlt dem Bericht
+    oder dem erfassten Einsatz die Nr., zählen gleicher Beginn und gleiches Stichwort."""
     if bks_report_id:
         row = con.execute("SELECT id FROM incident WHERE bks_report_id = ?", (str(bks_report_id),)).fetchone()
         if row:
@@ -211,12 +220,19 @@ def find_existing(con, bks_report_id, year, number, bks_record_id=None):
                           (str(bks_record_id),)).fetchone()
         if row:
             return row["id"]
-    other = find_incident(con, year, number)
-    if other:
-        known = con.execute("SELECT bks_report_id, bks_record_id FROM incident WHERE id = ?", (other,)).fetchone()
-        if (bks_record_id and known["bks_record_id"]) or (bks_report_id and known["bks_report_id"]):
-            return None                  # beide mit Kennung, aber ohne Übereinstimmung: ein anderer Einsatz
-    return other
+    def other_report(incident_id):       # beide mit Kennung, aber ohne Übereinstimmung: ein anderer Einsatz
+        known = con.execute("SELECT bks_report_id, bks_record_id FROM incident WHERE id = ?", (incident_id,)).fetchone()
+        return bool((bks_record_id and known["bks_record_id"]) or (bks_report_id and known["bks_report_id"]))
+
+    found = find_incident(con, year, number)
+    if found:
+        return None if other_report(found) else found
+    if not started_at:
+        return None
+    rows = con.execute("SELECT id FROM incident WHERE started_at = ? AND keyword = ? AND subcode = ? "
+                       "AND (number IS NULL OR ?) ORDER BY id",
+                       (started_at, (keyword or "").upper(), subcode or "", number is None)).fetchall()
+    return next((r["id"] for r in rows if not other_report(r["id"])), None)
 
 
 def _check_unique(con, f, incident_id=None):
@@ -227,30 +243,8 @@ def _check_unique(con, f, incident_id=None):
         row = con.execute("SELECT id, number, year FROM incident WHERE bks_report_id = ?", (f["bks_report_id"],)).fetchone()
         if row and row["id"] != incident_id:
             raise DuplicateIncident(row["number"], row["year"], f"Der Bericht {f['bks_report_id']} ist schon als "
-                                    f"Einsatz Nr. {row['number']}/{row['year']} erfasst. Bitte den Bericht erneut "
+                                    f"Einsatz Nr. {number_label(row['number'], row['year'])} erfasst. Bitte den Bericht erneut "
                                     "einlesen – dann wird er als Aktualisierung angeboten.")
-
-
-def next_number(con, year):
-    """Nächste freie Einsatznummer des Jahres."""
-    return con.execute("SELECT COALESCE(MAX(number), 0) + 1 FROM incident WHERE year = ?", (year,)).fetchone()[0]
-
-
-def renumber(con, year):
-    """Einsätze eines Jahres nach Beginn durchnummerieren (Nummerierung "by_date").
-
-    Zwei Schritte über negative Nummern, damit der eindeutige Index (Jahr, Nr.) unterwegs nicht anschlägt.
-    Gibt die IDs der Einsätze zurück, deren Nummer sich geändert hat (ihre Revision wurde erhöht).
-    """
-    if year is None:
-        return []
-    rows = con.execute("SELECT id, number FROM incident WHERE year = ? ORDER BY started_at, id", (year,)).fetchall()
-    ids = [r["id"] for r in rows]
-    changed = [r["id"] for n, r in enumerate(rows, start=1) if r["number"] != n]
-    con.executemany("UPDATE incident SET number = ? WHERE id = ?", [(-n, i) for n, i in enumerate(ids, start=1)])
-    con.executemany("UPDATE incident SET number = ? WHERE id = ?", [(n, i) for n, i in enumerate(ids, start=1)])
-    con.executemany("UPDATE incident SET revision = revision + 1 WHERE id = ?", [(i,) for i in changed])
-    return changed
 
 
 # ---------------------------------------------------------------- Schreiben

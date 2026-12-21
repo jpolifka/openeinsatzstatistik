@@ -79,7 +79,6 @@ class VgSettingsIn(BaseModel):
     default_limit: int = domain.DEFAULT_LIMIT
     second_limit: int = domain.SECOND_LIMIT
     day_hours: List[int] = [domain.DAY_START_HOUR, domain.DAY_END_HOUR]
-    numbering: str = "bks"
     colors: dict = {}
     tenants: List[VgTenantIn] = []
 
